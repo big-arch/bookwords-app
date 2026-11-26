@@ -16,7 +16,7 @@ const AI_IMAGE_ENDPOINT = "https://image.pollinations.ai/prompt/";
 const GOOGLE_TRANSLATE_ENDPOINT = "https://translate.googleapis.com/translate_a/single";
 const MYMEMORY_TRANSLATE_ENDPOINT = "https://api.mymemory.translated.net/get";
 const QUIZ_MODES = ["en-ru", "ru-en", "spell", "listen"];
-const ALL_LESSON_MODES = [...QUIZ_MODES, "context"];
+const ALL_LESSON_MODES = [...QUIZ_MODES, "context", "repair", "letters"];
 
 const fallbackTranslations = {
   apple: ["яблоко"],
@@ -80,12 +80,15 @@ const sampleData = {
 let state = loadState();
 let imageCache = loadImageCache();
 refreshGeneratedImages();
-let activeCollectionId = state.collections[0]?.id || null;
-let mixMode = false;
+const SHELF_SELECTION_KEY = 'bookwords.shelf-selection.v1';
+const savedSelection = localStorage.getItem(SHELF_SELECTION_KEY);
+let activeCollectionId = state.collections.find(book => book.id === savedSelection)?.id ?? state.collections[0]?.id ?? null;
+let mixMode = savedSelection === 'mixed' && state.collections.length > 2;
 let activeTab = "today";
 let cardIndex = 0;
 let quizMode = "en-ru";
 let contextReview = false;
+let extraRound = null;
 let currentQuizWord = null;
 let quizWaitingForNext = false;
 let translationTimer = null;
@@ -330,8 +333,8 @@ function applyCloudSnapshot(snapshot) {
     lastAwardDate: snapshot.streak.lastAwardDate || ""
   } : loadStreak();
   imageCache = snapshot.imageCache && typeof snapshot.imageCache === "object" ? snapshot.imageCache : {};
-  activeCollectionId = state.collections[0]?.id || null;
-  mixMode = false;
+  if (!state.collections.some(book => book.id === activeCollectionId)) activeCollectionId = state.collections[0]?.id || null;
+  mixMode = mixMode && state.collections.length > 2;
   cardIndex = 0;
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -526,6 +529,10 @@ function renderSyncStatus() {
   };
   const statusText = hasQueue && cloudConfig.enabled && !["syncing", "conflict", "offline"].includes(cloudConfig.status) ? "Есть несохранённые изменения" : labels[cloudConfig.status] || labels.local;
   els.syncStatus.textContent = statusText;
+  const syncLink = document.querySelector('#openSyncDialog');
+  syncLink.dataset.status = cloudConfig.status;
+  syncLink.textContent = cloudConfig.status === 'conflict' ? 'Синхронизация · выбор версии' : 'Синхронизация';
+  syncLink.title = statusText;
   els.syncStatus.title = cloudConfig.lastError || (cloudConfig.lastSyncAt ? `Последняя синхронизация: ${cloudConfig.lastSyncAt}` : "Supabase синхронизация.");
 
   const notice = document.querySelector("#syncNotice");
@@ -1475,6 +1482,7 @@ function visualNode(word, className = "word-thumb") {
 }
 
 function renderCollections() {
+  localStorage.setItem(SHELF_SELECTION_KEY, mixMode ? 'mixed' : activeCollectionId || '');
   els.collectionList.innerHTML = "";
   document.querySelector("#collectionCount").textContent = state.collections.length;
 
@@ -1486,9 +1494,9 @@ function renderCollections() {
     mixedButton.innerHTML = `
       <span>
         <strong>Смешать книги</strong>
-        <span>${allWords} слов из ${state.collections.length} папок</span>
+        <span>${formatWordCount(allWords)} · все книги</span>
       </span>
-      <span>mix</span>
+      <span aria-hidden="true">→</span>
     `;
     mixedButton.addEventListener("click", () => {
       mixMode = true;
@@ -1507,12 +1515,12 @@ function renderCollections() {
     button.className = "collection-button";
     button.setAttribute("aria-pressed", String(!mixMode && collection.id === activeCollectionId));
     button.innerHTML = `
-      <span class="collection-cover cover-${stableSeed(collection.name) % 3}" aria-hidden="true">${uiIcon("book")}</span>
-      <span>
+      <span class="collection-cover cover-${stableSeed(collection.name) % 3}" aria-hidden="true" data-cover-title="${escapeHtml(collection.name)}">${escapeHtml(collection.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase())}</span>
+      <span class="shelf-copy">
         <strong>${escapeHtml(collection.name)}</strong>
         <span>${formatWordCount(collection.words.length)}</span>
+        ${collection.id === activeCollectionId && !mixMode ? '<small>Выбрана</small>' : ''}
       </span>
-      <span>${collection.words.filter((word) => word.dueAt <= Date.now()).length}</span>
     `;
     button.addEventListener("click", () => {
       mixMode = false;
@@ -1536,6 +1544,7 @@ function renderCollections() {
     item.append(button, deleteButton);
     els.collectionList.append(item);
   });
+  BookCovers.observe(els.collectionList);
 }
 
 function renderTopbar(collection) {
@@ -1642,6 +1651,10 @@ function renderToday(collection) {
       <div><p class="eyebrow">${uiIcon('book')} Практика по твоей книге</p><h3>Вспомни слово внутри истории</h3><p>Заполни пропуск в сохранённом предложении. ${BookWordsContext.eligible(words).length} слов с подходящими примерами.</p></div>
       <button class="primary-button" data-start-mode="context" type="button">В контексте ${uiIcon('arrow')}</button>
     </section>
+    <div class="extra-practice">
+      <button type="button" data-start-mode="repair"><strong>Работа над ошибками</strong><span>${formatWordCount(words.filter(word => word.needsRepair).length)} на разбор</span></button>
+      <button type="button" data-start-mode="letters"><strong>Собери слово</strong><span>Составь ответ из букв по переводу</span></button>
+    </div>
     <div class="learning-note">${uiIcon('spark')}<span>${words.length < DAILY_GOAL ? `Для полной дневной цели добавь ещё ${DAILY_GOAL - words.length} слов. Уже добавленные можно тренировать сейчас.` : 'Одна звезда за полный дневной план. Семь звёзд за семь дней подряд.'}</span><span class="note-stars" aria-label="${streak.stars} звёзд из 7">${Array.from({length: MAX_STARS}, (_, index) => `<span class="${index < streak.stars ? 'filled' : ''}" aria-hidden="true">★</span>`).join('')}</span></div>
   `;
   els.todayDashboard.querySelectorAll('[data-start-mode]').forEach((button) => {
@@ -1810,7 +1823,81 @@ function renderContextEditor(collection) {
   });
 }
 
+function shuffleItems(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+function prepareExtraWord(collection) {
+  const spelling = quizMode === 'letters';
+  if (!extraRound || extraRound.book !== collection.id || extraRound.mode !== quizMode) {
+    const candidates = collection.words.filter(word => spelling
+      ? /^[a-z]{2,18}$/i.test(word.en) && new Set(word.en.toLowerCase()).size > 1
+      : word.needsRepair === true);
+    extraRound = { book:collection.id, mode:quizMode, ids:shuffleItems(candidates.map(word => word.id)).slice(0, 8), index:0, correct:0 };
+  }
+  while (extraRound.index < extraRound.ids.length) {
+    if (extraRound.answered === extraRound.index) { extraRound.index++; continue; }
+    currentQuizWord = collection.words.find(word => word.id === extraRound.ids[extraRound.index]);
+    if (currentQuizWord) return true;
+    extraRound.index += 1;
+  }
+  const finished = extraRound.ids.length > 0;
+  const title = finished ? 'Занятие завершено' : spelling ? 'Нужны слова для сборки' : 'Пока нет ошибок для разбора';
+  const hint = finished ? 'Правильных ответов: ' + extraRound.correct + ' из ' + extraRound.ids.length + '.'
+    : spelling ? 'Добавь английское слово из 2–18 букв, например forest.' : 'Здесь появятся слова из этой книги, когда ты ошибёшься в упражнении.';
+  els.quizCard.innerHTML = '<h3>' + title + '</h3><p>' + hint + '</p><button class="ghost-button" id="finishRound" type="button">К занятиям</button>';
+  const finish = els.quizCard.querySelector('#finishRound');
+  finish.onclick = () => { extraRound = null; setActiveTab('today'); document.querySelector('[data-start-mode="' + quizMode + '"]')?.focus(); };
+  if (activeTab === 'quiz') finish.focus({preventScroll:true});
+  return false;
+}
+
+function addLetterTiles(answer) {
+  const input = els.quizCard.querySelector('#quizAnswer');
+  const letters = shuffleItems(answer.toLowerCase());
+  if (letters.join('') === answer.toLowerCase()) letters.push(letters.shift());
+  const tray = document.createElement('div');
+  tray.className = 'letter-tray';
+  tray.setAttribute('role', 'group');
+  tray.setAttribute('aria-label', 'Буквы для ответа');
+  const tiles = letters.map(letter => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = letter;
+    button.onclick = () => {
+      input.value += letter;
+      refresh();
+      input.focus({preventScroll:true});
+    };
+    tray.append(button);
+    return button;
+  });
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.textContent = 'Стереть букву';
+  undo.onclick = () => { input.value = input.value.slice(0, -1); refresh(); input.focus({preventScroll:true}); };
+  tray.append(undo);
+  function refresh() {
+    const used = [...input.value.toLowerCase()];
+    for (const tile of tiles) {
+      const index = used.indexOf(tile.textContent);
+      tile.disabled = index >= 0;
+      if (index >= 0) used.splice(index, 1);
+    }
+    undo.disabled = !input.value;
+  }
+  input.addEventListener('input', refresh);
+  input.closest('.answer-row').before(tray);
+  refresh();
+}
+
 function renderQuiz(collection) {
+  els.quizCard.onkeydown = null;
   els.quizCard.classList.remove("answer-correct", "answer-incorrect");
   delete els.quizCard.dataset.verdict;
   document.querySelectorAll(".mode-button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === quizMode)));
@@ -1829,13 +1916,18 @@ function renderQuiz(collection) {
   }
 
   quizWaitingForNext = false;
-  currentQuizWord = pickQuizWord(words);
+  const extra = quizMode === 'letters' || quizMode === 'repair';
+  if (extra) {
+    if (!prepareExtraWord(collection)) return;
+  } else currentQuizWord = pickQuizWord(words);
   const promptMap = {
     "en-ru": ["Переведи на русский", currentQuizWord.en, currentQuizWord.ru],
     "ru-en": ["Переведи на английский", currentQuizWord.ru, currentQuizWord.en],
     spell: ["Напиши слово по буквам", currentQuizWord.ru, currentQuizWord.en],
     listen: ["Определи слово на слух", "Нажми кнопку и слушай", currentQuizWord.en],
-    context: ["Вставь слово из своего словаря", "", currentQuizWord.en]
+    context: ["Вставь слово из своего словаря", "", currentQuizWord.en],
+    letters: ["Собери английское слово", currentQuizWord.ru, currentQuizWord.en],
+    repair: ["Вспомни слово, в котором ошибся", currentQuizWord.ru, currentQuizWord.en]
   };
   const [label, question, answer] = promptMap[quizMode];
 
@@ -1862,6 +1954,11 @@ function renderQuiz(collection) {
   `;
 
   els.quizCard.querySelector("#speakQuizWord")?.addEventListener("click", () => speak(currentQuizWord.en));
+  if (extra) {
+    els.quizCard.querySelector('#speakQuizWord')?.remove();
+    els.quizCard.querySelector('.prompt').append(' · ' + (extraRound.index + 1) + ' из ' + extraRound.ids.length);
+    if (quizMode === 'letters') addLetterTiles(answer);
+  }
   els.quizCard.querySelectorAll("[data-answer]").forEach((button) => {
     button.addEventListener("click", () => checkAnswer(button.dataset.answer, answer));
   });
@@ -1918,6 +2015,8 @@ function buildChoices(words, answer) {
 function getAnswerFeedback(isCorrect, answer, progressResult) {
   const nextHint = "Нажми Enter, чтобы перейти дальше.";
   if (!isCorrect) return `Почти. Правильный ответ: ${answer}. ${nextHint}`;
+  if (quizMode === 'repair') return 'Верно. Слово снято с разбора ошибок. ' + nextHint;
+  if (quizMode === 'letters') return 'Верно. Слово собрано. ' + nextHint;
   if (quizMode === 'context') return `Верно. ${progressResult.counted ? 'Слово засчитано в практике по контексту.' : 'Ты уже вспомнил это слово сегодня.'} ${nextHint}`;
   if (progressResult.completed) return `Верно. Цель дня закрыта. ${nextHint}`;
   if (progressResult.counted) return `Верно. Прогресс засчитан. ${nextHint}`;
@@ -1927,6 +2026,7 @@ function getAnswerFeedback(isCorrect, answer, progressResult) {
 function goToNextQuizWord() {
   const collection = getActiveCollection();
   if (collection && activeTab === "quiz") {
+    if (extraRound && (quizMode === 'letters' || quizMode === 'repair')) extraRound.index += 1;
     renderTopbar(collection);
     renderWords(collection);
     renderCard(collection);
@@ -1956,6 +2056,13 @@ function checkAnswer(value, answer) {
   if (!String(value).trim()) { feedback.textContent = 'Впиши слово перед проверкой.'; return; }
   const correctAnswer = els.quizCard.querySelector("#correctAnswer");
   const isCorrect = normalize(value) === normalize(answer);
+  const stored = findStoredWord(currentQuizWord);
+  if (stored && !isCorrect) stored.needsRepair = true;
+  if (stored && isCorrect && quizMode === 'repair') delete stored.needsRepair;
+  if (extraRound && (quizMode === 'letters' || quizMode === 'repair')) {
+    extraRound.answered = extraRound.index;
+    if (isCorrect) extraRound.correct += 1;
+  }
   playAnswerSound(isCorrect);
   const progressResult = recordLessonProgress(currentQuizWord.id, quizMode, isCorrect);
   feedback.textContent = getAnswerFeedback(isCorrect, answer, progressResult);
@@ -1976,6 +2083,10 @@ function checkAnswer(value, answer) {
     els.quizCard.querySelector('#quizAnswer').readOnly = true;
   }
   showAnswerAnimation(isCorrect, value, answer);
+  if (quizMode === 'letters' || quizMode === 'repair') {
+    els.quizCard.querySelector('#quizAnswer').readOnly = true;
+    els.quizCard.querySelectorAll('.letter-tray button').forEach(button => button.disabled = true);
+  }
   scheduleWord(currentQuizWord, isCorrect, false);
   quizWaitingForNext = true;
 
@@ -2203,6 +2314,7 @@ function setActiveTab(tabName) {
 function setQuizMode(modeName) {
   if (!ALL_LESSON_MODES.includes(modeName)) return;
   contextReview = false;
+  extraRound = null;
   quizMode = modeName;
   document.querySelectorAll(".mode-button").forEach((mode) => {
     mode.classList.toggle("active", mode.dataset.mode === modeName);
@@ -2394,6 +2506,7 @@ document.querySelector("#libraryToggle").addEventListener("click", () => {
   const open = document.querySelector(".sidebar").classList.toggle("library-open");
   document.querySelector("#libraryToggle").setAttribute("aria-expanded", String(open));
 });
+document.querySelector('#openSyncDialog').addEventListener('click', () => document.querySelector('#syncDialog').showModal());
 document.querySelector("#addWordPanel").addEventListener("keydown", (event) => {
   if (event.key === "Escape") toggleWordPanel(false);
 });

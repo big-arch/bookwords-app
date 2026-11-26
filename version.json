@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-10-v29",
+  "version": "2026-11-27-v30",
   "features": [
     "device-sync-key",
     "sidebar-sync-button",
@@ -22,6 +22,9 @@
     "circular-daily-progress",
     "animated-answer-feedback",
     "revision-checked-device-sync",
-    "book-context-lessons"
+    "book-context-lessons",
+    "library-covers",
+    "sync-dialog",
+    "mistake-and-letter-lessons"
   ]
 }

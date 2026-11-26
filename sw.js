@@ -1,4 +1,4 @@
-const CACHE_NAME = "bookwords-pwa-v29";
+const CACHE_NAME = "bookwords-pwa-v30";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,10 @@ const APP_SHELL = [
   "./script.js",
   "./sync-engine.js",
   "./context-lesson.js",
+  "./book-covers.js",
+  "./assets/covers/9780345472328.jpg",
+  "./assets/covers/9780547928227.jpg",
+  "./assets/covers/9780857197689.jpg",
   "./version.json",
   "./manifest.webmanifest",
   "./icons/bookwords-icon.svg"
@@ -26,7 +30,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+      Promise.all(keys.filter((key) => key.startsWith("bookwords-pwa-") && key !== CACHE_NAME).map((key) => caches.delete(key)))
     )
   );
   self.clients.claim();
@@ -44,7 +48,8 @@ self.addEventListener("fetch", (event) => {
       fetch(event.request, { cache: "reload" })
         .then((response) => {
           if (response.ok) {
-            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", response.clone()));
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy)));
           }
           return response;
         })
@@ -63,7 +68,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => {
+        caches.open(CACHE_NAME).then((cache) => cache.match(event.request, {ignoreSearch:true})).then((cached) => {
           if (cached) return cached;
           if (event.request.mode === "navigate") return caches.match("./index.html");
           return Response.error();
