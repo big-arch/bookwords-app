@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-12-v31",
+  "version": "2026-12-12-v32",
   "features": [
     "device-sync-key",
     "force-fresh-pwa-update",
@@ -26,6 +26,7 @@
     "adaptive-daily-plan",
     "lesson-results",
     "matching-pairs",
-    "durable-sync-conflicts"
+    "durable-sync-conflicts",
+    "visible-book-shelf"
   ]
 }

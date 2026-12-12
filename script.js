@@ -105,7 +105,7 @@ const els = {
   collectionForm: document.querySelector("#collectionForm"),
   collectionName: document.querySelector("#collectionName"),
   collectionList: document.querySelector("#collectionList"),
-  activeTitle: document.querySelector("#activeTitle"),
+  bookShelf: document.querySelector("#bookShelf"),
   starBank: document.querySelector("#starBank"),
   emptyState: document.querySelector("#emptyState"),
   workspace: document.querySelector("#workspace"),
@@ -1078,7 +1078,7 @@ function toggleWordPanel(open) {
   }
 }
 
-function closeMobileLibrary() {
+function closeLibrary() {
   document.querySelector("#libraryContent").close();
   document.querySelector("#libraryToggle").setAttribute("aria-expanded", "false");
 }
@@ -1503,92 +1503,87 @@ function visualNode(word, className = "word-thumb") {
   return node;
 }
 
-function renderCollections() {
-  localStorage.setItem(SHELF_SELECTION_KEY, mixMode ? 'mixed' : activeCollectionId || '');
-  els.collectionList.innerHTML = "";
-  document.querySelector("#collectionCount").textContent = state.collections.length;
+function selectCollection(collection) {
+  const fromShelf = !document.querySelector("#libraryContent").open;
+  if (!fromShelf) closeLibrary();
+  const same = collection ? !mixMode && activeCollectionId === collection.id : mixMode;
+  if (same) return;
+  mixMode = !collection;
+  if (collection) activeCollectionId = collection.id;
+  cardIndex = 0;
+  wordSearch = els.wordSearch.value = "";
+  wordFilter = "all";
+  render();
+  if (fromShelf) els.bookShelf.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+}
 
-  if (state.collections.length > 1) {
-    const mixedButton = document.createElement("button");
-    mixedButton.type = "button";
-    mixedButton.className = `collection-button mix-button ${mixMode ? "active" : ""}`;
-    const allWords = state.collections.reduce((sum, collection) => sum + collection.words.length, 0);
-    mixedButton.innerHTML = `
-      <span>
-        <strong>Все книги</strong>
-        <span>${formatWordCount(allWords)} · общий словарь</span>
-      </span>
-      <span aria-hidden="true">→</span>
-    `;
-    mixedButton.addEventListener("click", () => {
-      closeMobileLibrary();
-      mixMode = true;
-      cardIndex = 0;
-      render();
-    });
-    els.collectionList.append(mixedButton);
-  }
-
-  state.collections.forEach((collection) => {
-    const item = document.createElement("div");
-    item.className = `collection-item ${!mixMode && collection.id === activeCollectionId ? "active" : ""}`;
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "collection-button";
-    button.setAttribute("aria-pressed", String(!mixMode && collection.id === activeCollectionId));
+// One selector for the visible shelf and the management dialog. A null book
+// selects the combined vocabulary without changing the last individual book.
+function bookButton(collection, onShelf) {
+  const button = document.createElement("button");
+  const selected = collection ? !mixMode && collection.id === activeCollectionId : mixMode;
+  button.type = "button";
+  button.className = onShelf ? "shelf-book" : "collection-button";
+  button.setAttribute("aria-pressed", String(selected));
+  if (collection) {
+    const name = collection.name;
+    const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+    button.dataset.bookId = collection.id;
+    button.title = name;
     button.innerHTML = `
-      <span class="collection-cover cover-${stableSeed(collection.name) % 3}" aria-hidden="true" data-cover-title="${escapeHtml(collection.name)}">${escapeHtml(collection.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase())}</span>
+      <span class="collection-cover cover-${stableSeed(name) % 3}" aria-hidden="true" data-cover-title="${escapeHtml(name)}">${escapeHtml(initials)}</span>
       <span class="shelf-copy">
-        <strong>${escapeHtml(collection.name)}</strong>
+        <strong>${escapeHtml(name)}</strong>
         <span>${formatWordCount(collection.words.length)}</span>
-        ${collection.id === activeCollectionId && !mixMode ? '<small>Выбрана</small>' : ''}
-      </span>
-    `;
-    button.addEventListener("click", () => {
-      mixMode = false;
-      activeCollectionId = collection.id;
-      cardIndex = 0;
-      render();
-      closeMobileLibrary();
-    });
+        ${selected && !onShelf ? '<small>Выбрана</small>' : ''}
+      </span>`;
+  } else {
+    const total = state.collections.reduce((sum, book) => sum + book.words.length, 0);
+    button.classList.add(onShelf ? "shelf-mixed" : "mix-button");
+    button.classList.toggle("active", selected);
+    button.title = "Заниматься со словами из всех книг";
+    button.innerHTML = `
+      ${onShelf ? uiIcon("cards") : ""}
+      <span class="shelf-copy"><strong>Все книги</strong><span>${formatWordCount(total)}${onShelf ? "" : " · общий словарь"}</span></span>
+      ${onShelf ? "" : uiIcon("arrow")}`;
+  }
+  button.addEventListener("click", () => selectCollection(collection));
+  return button;
+}
 
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "collection-delete";
-    deleteButton.textContent = "×";
-    deleteButton.title = `Удалить книгу ${collection.name}`;
-    deleteButton.setAttribute("aria-label", `Удалить книгу ${collection.name}`);
-    deleteButton.addEventListener("click", (event) => {
-      event.stopPropagation();
-      deleteCollection(collection.id);
-    });
-
-    item.append(button, deleteButton);
+function renderCollections() {
+  localStorage.setItem(SHELF_SELECTION_KEY, mixMode ? "mixed" : activeCollectionId || "");
+  const { collections } = state;
+  els.bookShelf.replaceChildren();
+  els.collectionList.replaceChildren();
+  document.querySelector("#collectionCount").textContent = collections.length;
+  if (collections.length > 1) els.collectionList.append(bookButton(null, false));
+  for (const book of collections) {
+    els.bookShelf.append(bookButton(book, true));
+    const item = document.createElement("div");
+    item.className = "collection-item";
+    item.classList.toggle("active", !mixMode && book.id === activeCollectionId);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "collection-delete";
+    remove.textContent = "×";
+    remove.title = `Удалить книгу ${book.name}`;
+    remove.setAttribute("aria-label", remove.title);
+    remove.addEventListener("click", () => deleteCollection(book.id));
+    item.append(bookButton(book, false), remove);
     els.collectionList.append(item);
-  });
-
+  }
+  if (collections.length > 1) els.bookShelf.append(bookButton(null, true));
+  BookCovers.observe(document);
 }
 
 function renderTopbar(collection) {
-  els.activeTitle.textContent = collection ? collection.name : "Выберите книгу";
   const words = collection?.words || [];
   document.querySelector("#focusSearch").disabled = !collection;
   document.querySelector(".tabs").hidden = !collection;
-  const art = document.querySelector("#bookArt");
-  const title = collection && !collection.mixed ? collection.name : "";
-  if (art.dataset.coverTitle !== title) {
-    if (title) art.dataset.coverTitle = title;
-    else delete art.dataset.coverTitle;
-    art.replaceChildren();
-    if (title) art.textContent = title.slice(0, 1).toUpperCase();
-    else art.innerHTML = uiIcon("book");
-  }
-  BookCovers.observe(document);
   document.querySelector(".main").classList.toggle("no-book", !collection);
-  document.querySelector(".header-actions").hidden = !collection || !!collection.mixed;
+  document.querySelector("#addWordToggle").hidden = !collection || !!collection.mixed;
   document.querySelector("#wordCountBadge").textContent = words.length;
-  document.querySelector("#collectionSummary").textContent = formatWordCount(words.length);
   document.querySelector("#addWordToggle").disabled = !collection || collection.mixed;
   document.querySelector("#addWordToggle").title = collection?.mixed ? "Для добавления слова выбери конкретную книгу" : "Добавить слово в текущую книгу";
   if (collection?.mixed) {
@@ -2518,7 +2513,7 @@ els.collectionForm.addEventListener("submit", (event) => {
   els.collectionName.value = "";
   saveState();
   render();
-  closeMobileLibrary();
+  closeLibrary();
   toggleWordPanel(true);
 });
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-12-12-v31" />
+    <meta name="app-version" content="2026-12-12-v32" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
@@ -13,9 +13,9 @@
     <link rel="icon" type="image/svg+xml" href="icons/bookwords-icon.svg" />
     <link rel="apple-touch-icon" href="icons/bookwords-icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=orbit-v31" />
-    <link rel="stylesheet" href="theme-night.css?v=orbit-v31" />
-    <link rel="stylesheet" href="pairs.css?v=orbit-v31" />
+    <link rel="stylesheet" href="styles.css?v=orbit-v32" />
+    <link rel="stylesheet" href="theme-night.css?v=orbit-v32" />
+    <link rel="stylesheet" href="pairs.css?v=orbit-v32" />
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
@@ -36,15 +36,15 @@
       </header>
       <main id="main" class="main">
         <div class="topbar">
-          <button id="libraryToggle" class="library-toggle" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="libraryContent">
-            <span id="bookArt" class="collection-cover" aria-hidden="true"></span>
-            <span class="book-label"><strong id="activeTitle"></strong><span class="book-summary">Библиотека · <span id="collectionSummary"></span></span></span>
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-          </button>
+          <nav id="bookShelf" class="book-shelf" aria-label="Мои книги"></nav>
           <div class="goal-card"><div><span>План на сегодня</span><strong id="dailyProgress"></strong></div>
             <div class="goal-track" role="progressbar" aria-label="Дневная цель" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><span id="dailyProgressBar"></span></div>
           </div>
           <div class="header-actions">
+            <button id="libraryToggle" class="ghost-button" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="libraryContent" title="Добавить или удалить книгу">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M8 4v16m5-15 4-1 4 15-4 1z"/></svg>
+              Библиотека
+            </button>
             <button id="addWordToggle" class="ghost-button" type="button" aria-expanded="false" aria-controls="addWordPanel"><span aria-hidden="true">＋</span> Добавить слово</button>
           </div>
         </div>
@@ -238,13 +238,13 @@
       </article>
     </template>
 
-    <script src="vendor/supabase.js?v=orbit-v31"></script>
-    <script src="book-covers.js?v=orbit-v31"></script>
-    <script src="context-lesson.js?v=orbit-v31"></script>
-    <script src="sync-engine.js?v=orbit-v31"></script>
-    <script src="script.js?v=orbit-v31"></script>
-    <script src="pairs.js?v=orbit-v31"></script>
-    <script src="vendor/three.min.js?v=orbit-v31"></script>
-    <script src="ambience.js?v=orbit-v31"></script>
+    <script src="vendor/supabase.js?v=orbit-v32"></script>
+    <script src="book-covers.js?v=orbit-v32"></script>
+    <script src="context-lesson.js?v=orbit-v32"></script>
+    <script src="sync-engine.js?v=orbit-v32"></script>
+    <script src="script.js?v=orbit-v32"></script>
+    <script src="pairs.js?v=orbit-v32"></script>
+    <script src="vendor/three.min.js?v=orbit-v32"></script>
+    <script src="ambience.js?v=orbit-v32"></script>
   </body>
 </html>

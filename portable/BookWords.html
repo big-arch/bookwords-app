@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-12-12-v31" />
+    <meta name="app-version" content="2026-12-12-v32" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
@@ -57,7 +57,7 @@ input::placeholder,textarea::placeholder{color:#92929e;font-weight:400}
 }
 
 .app-shell{max-width:1590px;padding:0 clamp(24px,4.7vw,82px) 72px;margin:auto}
-.page-meta,.topbar,.brand,.tabs,.tab,.ambient-tools,.library-toggle,.section-heading,.panel-heading,.lesson-heading,.learning-note,.star-bank,.header-actions {display:flex;align-items:center}
+.page-meta,.topbar,.brand,.tabs,.tab,.ambient-tools,.section-heading,.panel-heading,.lesson-heading,.learning-note,.star-bank,.header-actions {display:flex;align-items:center}
 .page-meta {display:grid;grid-template-columns:1fr auto 1fr;gap:12px;min-height:98px;padding:18px 0;border-bottom:1px solid #ffffff13}
 .brand{width:fit-content;gap:9px;color:var(--ink);text-decoration:none;font-weight:680;font-size:25px;letter-spacing:-1px}
 .brand svg{width:38px;height:38px;transition:transform .4s var(--smooth)}
@@ -75,25 +75,32 @@ input::placeholder,textarea::placeholder{color:#92929e;font-weight:400}
 .tab:not(.active):hover {background:#ffffff0d;color:white}
 .tab.active{background:var(--ink);color:#16161a;animation:selectTab .3s var(--smooth)}
 .count-badge {font-size:12px;font-weight:500;opacity:.7}
-.topbar{padding:23px 0;justify-content:space-between;gap:18px}
-.library-toggle {min-width:0;gap:13px;max-width:60%;border-radius:10px}
-.library-toggle>svg{width:20px;transition:transform .2s;color:var(--sub)}
-.library-toggle[aria-expanded=true]>svg{transform:rotate(.5turn)}
-.book-label,.collection-button>span:first-child,.shelf-copy{min-width:0;display:grid;gap:3px}
-.book-label strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:18px;letter-spacing:-.025em}
-.book-summary,.shelf-copy>span,.mix-button span span{color:var(--sub);font-size:13px}
+.topbar{padding:18px 0 24px;gap:18px;position:relative;z-index:1}
+.book-shelf{display:flex;flex-wrap:wrap;gap:10px;min-width:0;flex:1}
+.shelf-book{position:relative;display:flex;align-items:center;gap:13px;min-height:78px;max-width:min(284px,100%);min-width:min(184px,100%);padding:9px 20px 9px 12px;border:1px solid var(--edge);border-radius:17px;background:#1a1a1e}
+.shelf-book[aria-pressed=true]{border-color:#ffe49499;background:linear-gradient(110deg,#ffe4941c,#ffe49407),#1a1a1e;box-shadow:0 4px 22px #0002}
+.shelf-book[aria-pressed=true] .shelf-copy>span{color:var(--accent)}
+.shelf-book[aria-pressed=true]::after{content:"";width:10px;height:5px;position:absolute;right:10px;top:12px;border-bottom:2px solid var(--accent);border-left:2px solid var(--accent);transform:rotate(-45deg)}
+.shelf-book strong{font-size:16px;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}
+.shelf-copy{min-width:0;display:grid;gap:4px}
+.shelf-copy>span{color:var(--sub);font-size:13px}
+.shelf-mixed{padding-left:17px;min-width:min(156px,100%);background:#ffffff02}
+.shelf-mixed>.ui-icon{width:23px;height:23px;color:var(--sub)}
+.shelf-mixed[aria-pressed=true]>.ui-icon{color:var(--accent)}
 .collection-cover{display:grid;place-items:center;flex:none;position:relative;overflow:hidden;border-radius:3px 7px 7px 3px;background:linear-gradient(120deg,#a46126,#47230c);box-shadow:0 5px 8px #0005,inset 0 0 0 1px #ffffff20;font:italic bold 24px Georgia,serif;width:49px;height:70px;transition:transform .35s var(--smooth)}
 .collection-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0004,#fff2 5%,#0003 9%,transparent 13%)}
 .cover-1{background:linear-gradient(120deg,#944059,#401428)}
 .cover-2{background:linear-gradient(120deg,#5d72a7,#252550)}
 .collection-cover img {width:100%;height:100%;position:absolute;object-fit:cover}
-#bookArt{width:35px;height:49px}
-:is(.library-toggle,.collection-button):hover .collection-cover{transform:perspective(120px) rotateY(-16deg) rotate(-5deg) translateY(-2px)}
-.header-actions {margin-left:auto;flex:none}
+.shelf-book .collection-cover{width:40px;height:58px;font-size:19px}
+@media(hover:hover){
+  .shelf-book:hover{border-color:var(--accent);transform:translateY(-2px)}
+  :is(.shelf-book,.collection-button):hover .collection-cover{transform:perspective(120px) rotateY(-16deg) rotate(-5deg) translateY(-2px)}
+}
+.header-actions {margin-left:auto;flex:none;gap:10px}
 #addWordToggle{font-size:15px;padding-right:21px}
 #addWordToggle>span {font-size:21px;line-height:1;color:var(--accent)}
 .goal-card{min-width:190px;color:var(--sub);font-size:13px;margin-left:auto}
-.header-actions:not([hidden]){margin-left:0}
 .goal-card>div:first-child{display:flex;justify-content:space-between;margin-bottom:6px}
 .goal-card strong{color:var(--ink)}
 .goal-track,.lesson-track,.progress-stack i {height:5px;overflow:hidden;border-radius:6px;background:#3a3a40}
@@ -197,7 +204,7 @@ dialog>header h2 {font-size:26px}
 .hero-continue{gap:23px;margin-top:28px;font-size:17px;min-height:57px;padding:14px 26px;letter-spacing:-.025em}
 .hero-continue .ui-icon {width:23px;height:23px;transition:transform .25s}
 .hero-continue:hover .ui-icon {transform:translateX(5px)}
-.orbit {position:absolute;right:0;top:-30px;width:58%;height:calc(var(--hero) + 40px);display:grid;justify-items:center;isolation:isolate}
+.orbit {position:absolute;right:0;top:-18px;width:58%;height:calc(var(--hero) + 28px);display:grid;justify-items:center;isolation:isolate}
 .orbit::before {content:"";position:absolute;inset:2% 2%;background:radial-gradient(ellipse closest-side,#60516d55,#312c4220 80%,transparent);z-index:-1}
 .orbit-stage{width:100%;height:100%;position:absolute;inset:-3% 0 0}
 #globe{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;border-radius:25%;user-select:none}
@@ -358,6 +365,12 @@ dialog>header h2 {font-size:26px}
   .lesson-card strong{font-size:19px}
   .metric-tile {padding:14px;font-size:14px}
 }
+@media(max-width:1210px) {
+  .topbar {flex-wrap:wrap;gap:13px}
+  .book-shelf{flex-basis:100%}
+  .header-actions{margin-left:0}
+  .goal-card{margin:0 auto 0 0}
+}
 @media(max-width:970px) {
   .tab {padding:10px 13px}
   .tab .ui-icon,.count-badge{display:none}
@@ -421,13 +434,22 @@ dialog>header h2 {font-size:26px}
   .metric-tile strong{font-size:17px}
   .tab {padding:9px 5px;font-size:13px;letter-spacing:-.015em}
   .tab .ui-icon {display:none}
-  .topbar{gap:8px}
-  .library-toggle{gap:8px;max-width:56%;flex-shrink:1}
-  #bookArt {width:30px;height:43px}
-  .book-summary {font-size:11px;white-space:nowrap}
-  .book-label strong{font-size:15px}
-  .library-toggle>svg {width:15px}
-  #addWordToggle{font-size:13px;padding:8px 12px;gap:4px;min-height:40px}
+  .topbar{gap:10px}
+  .book-shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .book-shelf:empty{display:none}
+  .shelf-book{gap:9px;min-height:66px;padding:8px;min-width:0;max-width:none;border-radius:14px}
+  .shelf-book .collection-cover{width:33px;height:48px;font-size:16px}
+  .shelf-book .shelf-copy{gap:3px}
+  .shelf-book strong{font-size:14px}
+  .shelf-book .shelf-copy>span{font-size:12px}
+  .shelf-book[aria-pressed=true]::after{display:none}
+  .shelf-book[aria-pressed=true] .shelf-copy>span::after{content:"✓";font-weight:700;margin-left:6px}
+  .shelf-book:only-child,.shelf-mixed:nth-child(odd){grid-column:1/-1}
+  .shelf-mixed:nth-child(odd){justify-content:center;min-height:42px}
+  .shelf-mixed:nth-child(odd) .shelf-copy{display:flex;align-items:baseline;gap:9px}
+  .shelf-mixed .ui-icon{width:17px;height:17px}
+  .header-actions{width:100%;gap:8px}
+  .header-actions #libraryToggle,#addWordToggle{flex:1;font-size:13px;padding:8px;gap:5px;min-height:41px}
   .ambient-tools{gap:6px}
   .ambient-tools .icon-button,.ambient-tools #openSyncDialog{width:38px;min-height:38px}
   .brand{font-size:21px;gap:6px}
@@ -473,7 +495,8 @@ dialog>header h2 {font-size:26px}
   .app-shell{padding-inline:12px}
   #addWordToggle {font-size:12px;padding-inline:9px}
   #addWordToggle span{font-size:17px}
-  .book-summary {font-size:10px}
+  .shelf-book{gap:7px}
+  .shelf-book strong{font-size:13px}
   .tab {font-size:12px}
   .lesson-card,.extra-practice button{padding:12px}
   .lesson-card strong {font-size:15px}
@@ -636,15 +659,15 @@ html.motion-off .pairs-dialog * { transition: none }
       </header>
       <main id="main" class="main">
         <div class="topbar">
-          <button id="libraryToggle" class="library-toggle" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="libraryContent">
-            <span id="bookArt" class="collection-cover" aria-hidden="true"></span>
-            <span class="book-label"><strong id="activeTitle"></strong><span class="book-summary">Библиотека · <span id="collectionSummary"></span></span></span>
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-          </button>
+          <nav id="bookShelf" class="book-shelf" aria-label="Мои книги"></nav>
           <div class="goal-card"><div><span>План на сегодня</span><strong id="dailyProgress"></strong></div>
             <div class="goal-track" role="progressbar" aria-label="Дневная цель" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><span id="dailyProgressBar"></span></div>
           </div>
           <div class="header-actions">
+            <button id="libraryToggle" class="ghost-button" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="libraryContent" title="Добавить или удалить книгу">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M8 4v16m5-15 4-1 4 15-4 1z"/></svg>
+              Библиотека
+            </button>
             <button id="addWordToggle" class="ghost-button" type="button" aria-expanded="false" aria-controls="addWordPanel"><span aria-hidden="true">＋</span> Добавить слово</button>
           </div>
         </div>
@@ -1128,7 +1151,7 @@ const els = {
   collectionForm: document.querySelector("#collectionForm"),
   collectionName: document.querySelector("#collectionName"),
   collectionList: document.querySelector("#collectionList"),
-  activeTitle: document.querySelector("#activeTitle"),
+  bookShelf: document.querySelector("#bookShelf"),
   starBank: document.querySelector("#starBank"),
   emptyState: document.querySelector("#emptyState"),
   workspace: document.querySelector("#workspace"),
@@ -2101,7 +2124,7 @@ function toggleWordPanel(open) {
   }
 }
 
-function closeMobileLibrary() {
+function closeLibrary() {
   document.querySelector("#libraryContent").close();
   document.querySelector("#libraryToggle").setAttribute("aria-expanded", "false");
 }
@@ -2526,92 +2549,87 @@ function visualNode(word, className = "word-thumb") {
   return node;
 }
 
-function renderCollections() {
-  localStorage.setItem(SHELF_SELECTION_KEY, mixMode ? 'mixed' : activeCollectionId || '');
-  els.collectionList.innerHTML = "";
-  document.querySelector("#collectionCount").textContent = state.collections.length;
+function selectCollection(collection) {
+  const fromShelf = !document.querySelector("#libraryContent").open;
+  if (!fromShelf) closeLibrary();
+  const same = collection ? !mixMode && activeCollectionId === collection.id : mixMode;
+  if (same) return;
+  mixMode = !collection;
+  if (collection) activeCollectionId = collection.id;
+  cardIndex = 0;
+  wordSearch = els.wordSearch.value = "";
+  wordFilter = "all";
+  render();
+  if (fromShelf) els.bookShelf.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+}
 
-  if (state.collections.length > 1) {
-    const mixedButton = document.createElement("button");
-    mixedButton.type = "button";
-    mixedButton.className = `collection-button mix-button ${mixMode ? "active" : ""}`;
-    const allWords = state.collections.reduce((sum, collection) => sum + collection.words.length, 0);
-    mixedButton.innerHTML = `
-      <span>
-        <strong>Все книги</strong>
-        <span>${formatWordCount(allWords)} · общий словарь</span>
-      </span>
-      <span aria-hidden="true">→</span>
-    `;
-    mixedButton.addEventListener("click", () => {
-      closeMobileLibrary();
-      mixMode = true;
-      cardIndex = 0;
-      render();
-    });
-    els.collectionList.append(mixedButton);
-  }
-
-  state.collections.forEach((collection) => {
-    const item = document.createElement("div");
-    item.className = `collection-item ${!mixMode && collection.id === activeCollectionId ? "active" : ""}`;
-
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "collection-button";
-    button.setAttribute("aria-pressed", String(!mixMode && collection.id === activeCollectionId));
+// One selector for the visible shelf and the management dialog. A null book
+// selects the combined vocabulary without changing the last individual book.
+function bookButton(collection, onShelf) {
+  const button = document.createElement("button");
+  const selected = collection ? !mixMode && collection.id === activeCollectionId : mixMode;
+  button.type = "button";
+  button.className = onShelf ? "shelf-book" : "collection-button";
+  button.setAttribute("aria-pressed", String(selected));
+  if (collection) {
+    const name = collection.name;
+    const initials = name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+    button.dataset.bookId = collection.id;
+    button.title = name;
     button.innerHTML = `
-      <span class="collection-cover cover-${stableSeed(collection.name) % 3}" aria-hidden="true" data-cover-title="${escapeHtml(collection.name)}">${escapeHtml(collection.name.trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase())}</span>
+      <span class="collection-cover cover-${stableSeed(name) % 3}" aria-hidden="true" data-cover-title="${escapeHtml(name)}">${escapeHtml(initials)}</span>
       <span class="shelf-copy">
-        <strong>${escapeHtml(collection.name)}</strong>
+        <strong>${escapeHtml(name)}</strong>
         <span>${formatWordCount(collection.words.length)}</span>
-        ${collection.id === activeCollectionId && !mixMode ? '<small>Выбрана</small>' : ''}
-      </span>
-    `;
-    button.addEventListener("click", () => {
-      mixMode = false;
-      activeCollectionId = collection.id;
-      cardIndex = 0;
-      render();
-      closeMobileLibrary();
-    });
+        ${selected && !onShelf ? '<small>Выбрана</small>' : ''}
+      </span>`;
+  } else {
+    const total = state.collections.reduce((sum, book) => sum + book.words.length, 0);
+    button.classList.add(onShelf ? "shelf-mixed" : "mix-button");
+    button.classList.toggle("active", selected);
+    button.title = "Заниматься со словами из всех книг";
+    button.innerHTML = `
+      ${onShelf ? uiIcon("cards") : ""}
+      <span class="shelf-copy"><strong>Все книги</strong><span>${formatWordCount(total)}${onShelf ? "" : " · общий словарь"}</span></span>
+      ${onShelf ? "" : uiIcon("arrow")}`;
+  }
+  button.addEventListener("click", () => selectCollection(collection));
+  return button;
+}
 
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "collection-delete";
-    deleteButton.textContent = "×";
-    deleteButton.title = `Удалить книгу ${collection.name}`;
-    deleteButton.setAttribute("aria-label", `Удалить книгу ${collection.name}`);
-    deleteButton.addEventListener("click", (event) => {
-      event.stopPropagation();
-      deleteCollection(collection.id);
-    });
-
-    item.append(button, deleteButton);
+function renderCollections() {
+  localStorage.setItem(SHELF_SELECTION_KEY, mixMode ? "mixed" : activeCollectionId || "");
+  const { collections } = state;
+  els.bookShelf.replaceChildren();
+  els.collectionList.replaceChildren();
+  document.querySelector("#collectionCount").textContent = collections.length;
+  if (collections.length > 1) els.collectionList.append(bookButton(null, false));
+  for (const book of collections) {
+    els.bookShelf.append(bookButton(book, true));
+    const item = document.createElement("div");
+    item.className = "collection-item";
+    item.classList.toggle("active", !mixMode && book.id === activeCollectionId);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "collection-delete";
+    remove.textContent = "×";
+    remove.title = `Удалить книгу ${book.name}`;
+    remove.setAttribute("aria-label", remove.title);
+    remove.addEventListener("click", () => deleteCollection(book.id));
+    item.append(bookButton(book, false), remove);
     els.collectionList.append(item);
-  });
-
+  }
+  if (collections.length > 1) els.bookShelf.append(bookButton(null, true));
+  BookCovers.observe(document);
 }
 
 function renderTopbar(collection) {
-  els.activeTitle.textContent = collection ? collection.name : "Выберите книгу";
   const words = collection?.words || [];
   document.querySelector("#focusSearch").disabled = !collection;
   document.querySelector(".tabs").hidden = !collection;
-  const art = document.querySelector("#bookArt");
-  const title = collection && !collection.mixed ? collection.name : "";
-  if (art.dataset.coverTitle !== title) {
-    if (title) art.dataset.coverTitle = title;
-    else delete art.dataset.coverTitle;
-    art.replaceChildren();
-    if (title) art.textContent = title.slice(0, 1).toUpperCase();
-    else art.innerHTML = uiIcon("book");
-  }
-  BookCovers.observe(document);
   document.querySelector(".main").classList.toggle("no-book", !collection);
-  document.querySelector(".header-actions").hidden = !collection || !!collection.mixed;
+  document.querySelector("#addWordToggle").hidden = !collection || !!collection.mixed;
   document.querySelector("#wordCountBadge").textContent = words.length;
-  document.querySelector("#collectionSummary").textContent = formatWordCount(words.length);
   document.querySelector("#addWordToggle").disabled = !collection || collection.mixed;
   document.querySelector("#addWordToggle").title = collection?.mixed ? "Для добавления слова выбери конкретную книгу" : "Добавить слово в текущую книгу";
   if (collection?.mixed) {
@@ -3541,7 +3559,7 @@ els.collectionForm.addEventListener("submit", (event) => {
   els.collectionName.value = "";
   saveState();
   render();
-  closeMobileLibrary();
+  closeLibrary();
   toggleWordPanel(true);
 });
 
