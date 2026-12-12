@@ -1,4 +1,8 @@
-# Night forest background
+# BookWords illustrations
+
+Version 31 uses two local 4 × 4 sheets of original illustrations generated with image_gen on 12 December 2026 and encoded as WebP. The order of the 32 images in `atlas.webp` and `scenes.webp` matches `illustratedWords` in `script.js`. They supply both the illustrated flashcards and the gallery in `ambience.js`. Local SVG illustrations cover other entries. Onest is distributed under the licence in `Onest-OFL.txt`.
+
+## Previous night forest background
 
 - Asset: `night-forest.png`, 1672 × 941 pixels.
 - Generated with the built-in `image_gen.imagegen` tool on 16 October 2026.

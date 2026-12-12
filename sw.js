@@ -1,11 +1,18 @@
-const CACHE_NAME = "bookwords-pwa-v30";
+const CACHE_NAME = "bookwords-pwa-v31";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./theme-night.css",
   "./ambience.js",
-  "./assets/night-forest.png",
+  "./vendor/three.min.js",
+  "./vendor/supabase.js",
+  "./pairs.css",
+  "./pairs.js",
+  "./assets/onest-latin.woff2",
+  "./assets/onest-cyrillic.woff2",
+  "./assets/atlas.webp",
+  "./assets/scenes.webp",
   "./script.js",
   "./sync-engine.js",
   "./context-lesson.js",

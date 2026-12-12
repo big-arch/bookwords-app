@@ -1,36 +1,34 @@
-const fs = require("fs");
-const path = require("path");
+const fs = require("node:fs");
+const path = require("node:path");
 
-const root = __dirname;
-const htmlPath = path.join(root, "index.html");
-const cssPath = path.join(root, "styles.css");
-const scriptPath = path.join(root, "script.js");
-const outDir = path.join(root, "portable");
-const outPath = path.join(outDir, "BookWords.html");
-
-const html = fs.readFileSync(htmlPath, "utf8");
-const css = fs.readFileSync(cssPath, "utf8");
-const script = fs.readFileSync(scriptPath, "utf8");
-const forestData = `data:image/png;base64,${fs.readFileSync(path.join(root, "assets", "night-forest.png")).toString("base64")}`;
-const nightCss = fs.readFileSync(path.join(root, "theme-night.css"), "utf8")
-  .replaceAll('url("assets/night-forest.png")', `url("${forestData}")`);
-const ambience = fs.readFileSync(path.join(root, "ambience.js"), "utf8");
-
-let coverScript = fs.readFileSync(path.join(root, 'book-covers.js'), 'utf8');
-for (const file of fs.readdirSync(path.join(root, 'assets', 'covers')).filter(name => name.endsWith('.jpg'))) {
-  const image = fs.readFileSync(path.join(root, 'assets', 'covers', file));
-  coverScript = coverScript.replaceAll('assets/covers/' + file, 'data:image/jpeg;base64,' + image.toString('base64'));
+const read = file => fs.readFileSync(path.join(__dirname, file), "utf8");
+function dataUrl(file) {
+  const type = { webp:"image/webp", jpg:"image/jpeg", svg:"image/svg+xml", woff2:"font/woff2" }[path.extname(file).slice(1)];
+  if (!type) throw Error("Unsupported portable asset " + file);
+  return "data:" + type + ";base64," + fs.readFileSync(path.join(__dirname, file)).toString("base64");
 }
-const portable = html
-  .replace(/<script src="book-covers\.js(?:\?v=[^"]+)?"><\/script>/, () => "<script>\n" + coverScript + "\n</script>")
-  .replace(/<script src="context-lesson\.js(?:\?v=[^"]+)?"><\/script>/, () => `<script>\n${fs.readFileSync(path.join(root, "context-lesson.js"), "utf8")}\n</script>`)
-  .replace(/<script src="sync-engine\.js(?:\?v=[^"]+)?"><\/script>/, () => `<script>\n${fs.readFileSync(path.join(root, "sync-engine.js"), "utf8")}\n</script>`)
-  .replace(/<link rel="stylesheet" href="styles\.css(?:\?v=[^"]+)?" \/>/, () => `<style>\n${css}\n</style>`)
-  .replace(/<link rel="stylesheet" href="theme-night\.css(?:\?v=[^"]+)?" \/>/, () => `<style>\n${nightCss}\n</style>`)
-  .replace(/<script src="script\.js(?:\?v=[^"]+)?"><\/script>/, () => `<script>\n${script}\n</script>`)
-  .replace(/<script src="ambience\.js(?:\?v=[^"]+)?"><\/script>/, () => `<script>\n${ambience}\n</script>`);
-
-fs.mkdirSync(outDir, { recursive: true });
-fs.writeFileSync(outPath, portable, "utf8");
-
-console.log(outPath);
+const assets = new Map();
+const css = file => read(file).replace(/url\("(assets\/[^"]+)"\)/g, (_, src) => {
+  if (!assets.has(src)) assets.set(src, dataUrl(src));
+  return 'url("' + assets.get(src) + '")';
+});
+function inlineScript(file) {
+  let js = read(file);
+  if (file === "book-covers.js") js = js.replace(/assets\/covers\/\d+\.jpg/g, dataUrl);
+  if (file === "ambience.js") js = js.replace(/"assets\/(atlas|scenes)\.webp"/g, (_, name) =>
+    'document.querySelector("#portable-' + name + '").src');
+  return "<script>\n" + js.replace(/<\/script/gi, "<\\/script") + "\n</script>";
+}
+const html = read("index.html")
+  .replace(/<link rel="manifest".*\/>/, "")
+  .replaceAll("icons/bookwords-icon.svg", dataUrl("icons/bookwords-icon.svg"))
+  .replace(/<link rel="stylesheet" href="([^"?]+)\?[^"]+" \/>/g, (_, file) => "<style>\n" + css(file) + "\n</style>")
+  .replace(/<script src="([^"?]+)\?[^"]+"><\/script>/g, (_,file) => inlineScript(file))
+  .replace("<body>", () => '<body>\n' + ["atlas","scenes"].map(name =>
+    '<img hidden id="portable-' + name + '" src="' + assets.get("assets/"+name+".webp") + '">').join("\n"))
+  .replace("</body>", () => "<!--\n" + ["vendor/three.LICENSE.txt","vendor/supabase.LICENSE.txt","assets/Onest-OFL.txt"].map(read).join("\n") + "\n-->\n</body>");
+if (/<script src=|<link rel="stylesheet"|url\("assets\//i.test(html)) throw Error("Incomplete portable build");
+const folder = path.join(__dirname, "portable");
+fs.mkdirSync(folder, {recursive:true});
+fs.writeFileSync(path.join(folder, "BookWords.html"),html);
+console.log("Built portable/BookWords.html");

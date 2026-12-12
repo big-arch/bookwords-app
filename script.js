@@ -12,7 +12,6 @@ const TRANSLATION_DEBOUNCE_MS = 450;
 const DAILY_GOAL = 10;
 const MAX_STARS = 7;
 const APP_VERSION = document.querySelector('meta[name="app-version"]')?.content || "dev";
-const AI_IMAGE_ENDPOINT = "https://image.pollinations.ai/prompt/";
 const GOOGLE_TRANSLATE_ENDPOINT = "https://translate.googleapis.com/translate_a/single";
 const MYMEMORY_TRANSLATE_ENDPOINT = "https://api.mymemory.translated.net/get";
 const QUIZ_MODES = ["en-ru", "ru-en", "spell", "listen"];
@@ -49,7 +48,7 @@ const sampleData = {
           id: crypto.randomUUID(),
           en: "burrow",
           ru: "нора",
-          example: "The hobbit-hole was not a nasty, dirty, wet hole.",
+          example: "A rabbit disappeared into its burrow under the hill.",
           image: "",
           score: 1,
           dueAt: Date.now()
@@ -79,15 +78,14 @@ const sampleData = {
 
 let state = loadState();
 let imageCache = loadImageCache();
-refreshGeneratedImages();
 const SHELF_SELECTION_KEY = 'bookwords.shelf-selection.v1';
 const savedSelection = localStorage.getItem(SHELF_SELECTION_KEY);
 let activeCollectionId = state.collections.find(book => book.id === savedSelection)?.id ?? state.collections[0]?.id ?? null;
-let mixMode = savedSelection === 'mixed' && state.collections.length > 2;
+let mixMode = savedSelection === 'mixed' && state.collections.length > 1;
 let activeTab = "today";
 let cardIndex = 0;
 let quizMode = "en-ru";
-let contextReview = false;
+let repeatRound = null;
 let extraRound = null;
 let currentQuizWord = null;
 let quizWaitingForNext = false;
@@ -108,9 +106,6 @@ const els = {
   collectionName: document.querySelector("#collectionName"),
   collectionList: document.querySelector("#collectionList"),
   activeTitle: document.querySelector("#activeTitle"),
-  totalWords: document.querySelector("#totalWords"),
-  knownWords: document.querySelector("#knownWords"),
-  dueWords: document.querySelector("#dueWords"),
   starBank: document.querySelector("#starBank"),
   emptyState: document.querySelector("#emptyState"),
   workspace: document.querySelector("#workspace"),
@@ -158,7 +153,7 @@ function updateInstallButton() {
 }
 
 function registerPwa() {
-  if (!("serviceWorker" in navigator)) return;
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
 
   window.addEventListener("load", () => {
     let refreshing = false;
@@ -245,7 +240,7 @@ function createDataSnapshot() {
 }
 
 function queueCloudSync(reason = "change") {
-  if (!cloudConfig) return;
+  if (!cloudConfig || reason === "image-cache") return;
   const updatedAt = markLocalUpdated();
 
   const queueItem = {
@@ -262,12 +257,13 @@ function queueCloudSync(reason = "change") {
   renderSyncStatus();
 }
 
-function scheduleCloudSync() {
+function scheduleCloudSync(delay = 800) {
   window.clearTimeout(syncTimer);
-  syncTimer = window.setTimeout(syncNow, 800);
+  syncTimer = window.setTimeout(syncNow, delay);
 }
 
 var syncEngine = null;
+let resumeAfterReconnect = false;
 const SYNC_REVISION_KEY = "bookwords.syncRevision.v2";
 const SYNC_BACKUP_KEY = "bookwords.syncBackup.v2";
 
@@ -281,18 +277,56 @@ async function cloudRpc(code, revision = null, data = null, create = false) {
     p_code: code, p_revision: revision, p_data: data, p_create: create
   }).abortSignal(AbortSignal.timeout(15000));
   if (error) throw error;
-  if (!result?.data?.state?.collections || !Number.isSafeInteger(result.revision)) throw new Error("Некорректный ответ облака");
+  const books = result?.data?.state?.collections;
+  const validBook = book => typeof book?.name === "string" && Array.isArray(book.words) &&
+    book.words.every(word => typeof word?.en === "string" && typeof word.ru === "string");
+  if (!Array.isArray(books) || !books.every(validBook) || !Number.isSafeInteger(result.revision)) {
+    throw new Error("Некорректный ответ облака");
+  }
   return result;
+}
+
+function syncSnapshot(snapshot) {
+  return {
+    ...snapshot,
+    dailyGoal: normalizeDailyGoal(snapshot.dailyGoal),
+    streak: normalizeStreak(snapshot.streak)
+  };
+}
+
+function canRefreshDictionary() {
+  return activeTab !== "quiz" && activeTab !== "cards" &&
+    !document.querySelector("#pairsDialog[open], #editWord[open], #gallery[open]") &&
+    !els.wordEnglish.value && !els.wordRussian.value && !els.wordExample.value &&
+    !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
 }
 
 function makeSyncEngine() {
   const code = cloudConfig.syncKey;
   const identity = `${cloudConfig.supabaseUrl}|${code}`;
+  let retryDelay = 3000;
   syncEngine = new BookWordsSync({
-    idle: renderSyncStatus,
-    rpc: (revision, data) => cloudRpc(code, revision, data),
+    idle: () => {
+      renderSyncStatus();
+      if (cloudConfig.status === "synced") retryDelay = 3000;
+      if (resumeAfterReconnect || cloudConfig.status === "pending") {
+        resumeAfterReconnect = false;
+        scheduleCloudSync();
+      } else if (cloudConfig.status === "offline" && localStorage.getItem(SYNC_QUEUE_KEY) &&
+                 navigator.onLine && !document.hidden) {
+        // Some browsers report online on a cold offline reload and never fire online again.
+        scheduleCloudSync(retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 20000);
+      }
+    },
+    rpc: async (revision, data) => {
+      const result = await cloudRpc(code, revision, data);
+      return { ...result, data: syncSnapshot(result.data) };
+    },
+    canApply: canRefreshDictionary,
     queue: () => localStorage.getItem(SYNC_QUEUE_KEY),
-    snapshot: createDataSnapshot,
+    // Another tab can have newer edits in the shared queue than this tab's UI.
+    snapshot: queued => syncSnapshot((queued && JSON.parse(queued).snapshot) || createDataSnapshot()),
     revision: () => {
       try { const saved = JSON.parse(localStorage.getItem(SYNC_REVISION_KEY)); return saved?.identity === identity ? saved.revision : null; }
       catch { return null; }
@@ -318,6 +352,11 @@ function readableSyncError(error) {
 
 async function syncNow() {
   if (!cloudConfig.enabled) return false;
+  if (navigator.onLine === false) {
+    if (!syncEngine?.conflict) cloudConfig.status = "offline";
+    renderSyncStatus();
+    return false;
+  }
   if (!syncEngine) makeSyncEngine();
   return syncEngine.run();
 }
@@ -327,14 +366,10 @@ function applyCloudSnapshot(snapshot) {
 
   state = snapshot.state;
   dailyGoal = normalizeDailyGoal(snapshot.dailyGoal);
-  streak = snapshot.streak ? {
-    stars: Math.max(0, Math.min(MAX_STARS, Number(snapshot.streak.stars) || 0)),
-    lastStudyDate: snapshot.streak.lastStudyDate || "",
-    lastAwardDate: snapshot.streak.lastAwardDate || ""
-  } : loadStreak();
+  streak = normalizeStreak(snapshot.streak);
   imageCache = snapshot.imageCache && typeof snapshot.imageCache === "object" ? snapshot.imageCache : {};
   if (!state.collections.some(book => book.id === activeCollectionId)) activeCollectionId = state.collections[0]?.id || null;
-  mixMode = mixMode && state.collections.length > 2;
+  mixMode = mixMode && state.collections.length > 1;
   cardIndex = 0;
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -342,7 +377,6 @@ function applyCloudSnapshot(snapshot) {
   localStorage.setItem(STREAK_KEY, JSON.stringify(streak));
   localStorage.setItem(IMAGE_CACHE_KEY, JSON.stringify(imageCache));
   localStorage.setItem(LOCAL_UPDATED_KEY, snapshot.updatedAt || new Date().toISOString());
-  refreshGeneratedImages();
   render();
   return true;
 }
@@ -520,6 +554,7 @@ function renderSyncStatus() {
   const labels = {
     syncing: "Синхронизация...",
     conflict: "Выбери версию словаря",
+    deferred: "Загрузим изменения после занятия или ввода слова",
     pending: "Изменения ждут отправки",
     synced: "Сохранено в облаке",
     offline: "Облако ждёт сеть",
@@ -527,16 +562,19 @@ function renderSyncStatus() {
     "login-sent": "Введи код синхронизации",
     "rate-limited": "Подожди перед новым кодом"
   };
-  const statusText = hasQueue && cloudConfig.enabled && !["syncing", "conflict", "offline"].includes(cloudConfig.status) ? "Есть несохранённые изменения" : labels[cloudConfig.status] || labels.local;
+  const displayStatus = hasQueue && cloudConfig.enabled && !["syncing", "conflict", "offline"].includes(cloudConfig.status)
+    ? "pending" : cloudConfig.status;
+  const statusText = labels[displayStatus] || labels.local;
   els.syncStatus.textContent = statusText;
   const syncLink = document.querySelector('#openSyncDialog');
-  syncLink.dataset.status = cloudConfig.status;
-  syncLink.textContent = cloudConfig.status === 'conflict' ? 'Синхронизация · выбор версии' : 'Синхронизация';
+  syncLink.dataset.status = displayStatus;
+  const syncLabel = syncLink.querySelector('span') || syncLink;
+  syncLabel.textContent = cloudConfig.status === 'conflict' ? 'Синхронизация · выбор версии' : 'Синхронизация';
   syncLink.title = statusText;
   els.syncStatus.title = cloudConfig.lastError || (cloudConfig.lastSyncAt ? `Последняя синхронизация: ${cloudConfig.lastSyncAt}` : "Supabase синхронизация.");
 
   const notice = document.querySelector("#syncNotice");
-  if (notice) notice.textContent = cloudConfig.lastError || (cloudConfig.status === "synced" && cloudConfig.lastSyncAt
+  if (notice) notice.textContent = cloudConfig.lastError || (!hasQueue && cloudConfig.status === "synced" && cloudConfig.lastSyncAt
     ? `Сохранено: ${new Date(cloudConfig.lastSyncAt).toLocaleString("ru-RU")}` : statusText);
   const conflict = document.querySelector("#syncConflict");
   if (conflict) {
@@ -570,7 +608,10 @@ function renderSyncStatus() {
 
 function loadState() {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (!saved) return sampleData;
+  if (!saved) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleData));
+    return sampleData;
+  }
 
   try {
     const parsed = JSON.parse(saved);
@@ -589,11 +630,6 @@ function loadImageCache() {
   } catch {
     return {};
   }
-}
-
-function saveImageCache() {
-  localStorage.setItem(IMAGE_CACHE_KEY, JSON.stringify(imageCache));
-  queueCloudSync("image-cache");
 }
 
 function getTodayKey() {
@@ -624,7 +660,7 @@ function normalizeDailyGoal(goal) {
   if (!goal || goal.date !== normalized.date) return normalized;
 
   ALL_LESSON_MODES.forEach((mode) => {
-    normalized.modes[mode] = Array.isArray(goal.modes?.[mode]) ? goal.modes[mode] : [];
+    normalized.modes[mode] = Array.isArray(goal.modes?.[mode]) ? [...new Set(goal.modes[mode])] : [];
   });
   normalized.completed = Boolean(goal.completed);
   return normalized;
@@ -643,20 +679,22 @@ function loadDailyGoal() {
   return createEmptyDailyGoal();
 }
 
+function normalizeStreak(value) {
+  if (!value || diffDays(value.lastAwardDate || value.lastStudyDate) > 1) {
+    return { stars: 0, lastStudyDate: "", lastAwardDate: "" };
+  }
+  return {
+    stars: Math.max(0, Math.min(MAX_STARS, Number(value.stars) || 0)),
+    lastStudyDate: value.lastStudyDate || "",
+    lastAwardDate: value.lastAwardDate || ""
+  };
+}
+
 function loadStreak() {
   const saved = localStorage.getItem(STREAK_KEY);
 
   try {
-    const parsed = saved ? JSON.parse(saved) : null;
-    if (!parsed) return { stars: 0, lastStudyDate: "", lastAwardDate: "" };
-    if (parsed.lastStudyDate && diffDays(parsed.lastStudyDate) > 1) {
-      return { stars: 0, lastStudyDate: "", lastAwardDate: "" };
-    }
-    return {
-      stars: Math.max(0, Math.min(MAX_STARS, Number(parsed.stars) || 0)),
-      lastStudyDate: parsed.lastStudyDate || "",
-      lastAwardDate: parsed.lastAwardDate || ""
-    };
+    return normalizeStreak(saved ? JSON.parse(saved) : null);
   } catch {
     return { stars: 0, lastStudyDate: "", lastAwardDate: "" };
   }
@@ -672,60 +710,100 @@ function saveStreak() {
   queueCloudSync("streak");
 }
 
-function getModeProgress(mode) {
-  return Math.min((dailyGoal.modes[mode] || []).length, DAILY_GOAL);
+function ensureStudyDay() {
+  if (dailyGoal.date === getTodayKey()) return;
+  dailyGoal = createEmptyDailyGoal();
+  streak = normalizeStreak(streak);
 }
 
-function isDailyGoalComplete() {
-  return QUIZ_MODES.every((mode) => getModeProgress(mode) >= DAILY_GOAL);
+function refreshStudyDay(event) {
+  if (document.hidden || els.dailyProgress.dataset.date === getTodayKey()) return;
+  renderDailyGoal();
+  if (activeTab === 'today' && event?.type !== 'bookwords:viewchange') renderToday(getActiveCollection());
+}
+
+function getLessonTarget() {
+  const ids = new Set();
+  for (const collection of state.collections) {
+    for (const word of collection.words) {
+      ids.add(word.id);
+      if (ids.size >= DAILY_GOAL) return DAILY_GOAL;
+    }
+  }
+  return ids.size;
+}
+
+function getModeProgress(mode, target = getLessonTarget()) {
+  return Math.min((dailyGoal.modes[mode] || []).length, target);
+}
+
+function getDayPlan() {
+  ensureStudyDay();
+  const target = getLessonTarget();
+  const completed = QUIZ_MODES.reduce((sum, mode) => sum + getModeProgress(mode, target), 0);
+  const total = target * QUIZ_MODES.length;
+  const percent = total ? Math.round((completed / total) * 100) : 0;
+  return { target, completed, total, percent, finished: total > 0 && completed === total };
+}
+
+function pendingWords(words, mode) {
+  const completed = new Set(dailyGoal.modes[mode]);
+  return words.filter(word => !completed.has(word.id));
+}
+
+function chooseNextLesson(words, target) {
+  const pending = QUIZ_MODES.filter(mode => getModeProgress(mode, target) < target);
+  const local = pending.find(mode => pendingWords(words, mode).length);
+  return {
+    nextMode: local || pending[0] || QUIZ_MODES[0],
+    needsMix: target > 0 && (!words.length || (pending.length > 0 && !local))
+  };
 }
 
 function recordLessonProgress(wordId, mode, isCorrect) {
+  ensureStudyDay();
   if (!isCorrect || !ALL_LESSON_MODES.includes(mode)) {
     renderDailyGoal();
-    return { counted: false, completed: dailyGoal.completed };
+    return { counted: false, completed: getDayPlan().finished };
   }
 
-  const previousStudyDate = streak.lastStudyDate;
   const modeWords = dailyGoal.modes[mode];
   const wasAlreadyCounted = modeWords.includes(wordId);
-  if (!modeWords.includes(wordId)) {
-    modeWords.push(wordId);
-  }
+  if (!wasAlreadyCounted) modeWords.push(wordId);
 
-  if (isDailyGoalComplete() && !dailyGoal.completed) {
+  const { finished } = getDayPlan();
+  if (QUIZ_MODES.includes(mode) && finished && !dailyGoal.completed) {
     dailyGoal.completed = true;
-    awardDailyStar(previousStudyDate);
+    awardDailyStar();
   }
 
   streak.lastStudyDate = getTodayKey();
   saveStreak();
   saveDailyGoal();
   renderDailyGoal();
-  return { counted: !wasAlreadyCounted, completed: dailyGoal.completed };
+  return { counted: !wasAlreadyCounted, completed: finished };
 }
 
-function awardDailyStar(previousStudyDate) {
+function awardDailyStar() {
   const today = getTodayKey();
   if (streak.lastAwardDate === today) return;
 
-  const yesterdayWasStudy = diffDays(previousStudyDate, today) === 1;
-  streak.stars = yesterdayWasStudy ? Math.min(MAX_STARS, streak.stars + 1) : 1;
+  const earnedYesterday = diffDays(streak.lastAwardDate, today) === 1;
+  streak.stars = earnedYesterday ? Math.min(MAX_STARS, streak.stars + 1) : 1;
   streak.lastStudyDate = today;
   streak.lastAwardDate = today;
-  saveStreak();
   renderStars(true);
   launchStarBurst();
 }
 
 function renderDailyGoal() {
-  const completed = QUIZ_MODES.reduce((sum, mode) => sum + getModeProgress(mode), 0);
-  const total = DAILY_GOAL * QUIZ_MODES.length;
-  const percent = Math.round((completed / total) * 100);
+  const { target, completed, total, percent } = getDayPlan();
+  if (els.dailyProgress.dataset.date && els.dailyProgress.dataset.date !== dailyGoal.date) renderStars();
+  els.dailyProgress.dataset.date = dailyGoal.date;
   const collection = getActiveCollection();
-  const wordCount = collection?.words.length || 0;
   els.dailyProgress.textContent = `${completed} / ${total}`;
   els.dailyProgressBar.style.width = `${percent}%`;
+  els.dailyProgressBar.parentElement.setAttribute("aria-valuemax", total);
   els.dailyProgressBar.parentElement.setAttribute("aria-valuenow", completed);
   document.querySelectorAll("[data-mode-progress]").forEach((node) => {
     const mode = node.dataset.modeProgress;
@@ -734,15 +812,9 @@ function renderDailyGoal() {
       node.textContent = `${getContextProgress(words)} / ${Math.min(DAILY_GOAL, words.length)} сегодня`;
       return;
     }
-    const progress = getModeProgress(mode);
-    const left = Math.max(0, DAILY_GOAL - progress);
-    const wordsMissing = Math.max(0, DAILY_GOAL - wordCount);
-
-    if (wordsMissing && progress >= wordCount) {
-      node.textContent = `${progress} / ${DAILY_GOAL}, добавь ${wordsMissing} слов`;
-    } else {
-      node.textContent = left ? `${progress} / ${DAILY_GOAL}, осталось ${left}` : `${DAILY_GOAL} / ${DAILY_GOAL}, готово`;
-    }
+    const progress = getModeProgress(mode, target);
+    const left = target - progress;
+    node.textContent = !target ? 'Нужны слова' : left ? `${progress} / ${target}, осталось ${left}` : `${target} / ${target}, готово`;
   });
 }
 
@@ -807,21 +879,6 @@ function findStoredWord(word) {
   if (!word.collectionId) return word;
   const collection = state.collections.find((item) => item.id === word.collectionId);
   return collection?.words.find((item) => item.id === word.id) || null;
-}
-
-function refreshGeneratedImages() {
-  let changed = false;
-  state.collections.forEach((collection) => {
-    collection.words.forEach((word) => {
-      const imageKey = getImageCacheKey(word.en, word.ru);
-      if (word.imageKey !== imageKey || !word.image) {
-        word.imageKey = imageKey;
-        word.image = generateWordImage(word.en, word.ru);
-        changed = true;
-      }
-    });
-  });
-  if (changed) saveState();
 }
 
 function normalize(value) {
@@ -898,6 +955,7 @@ async function fetchTranslations(word) {
   if (!query) return [];
 
   const fallback = fallbackTranslations[query] || [];
+  if (!navigator.onLine) return fallback;
 
   try {
     const google = await fetchGoogleTranslations(query);
@@ -970,7 +1028,7 @@ function requestTranslationsForCurrentWord() {
     lastTranslationQuery = word;
     showTranslationStatus("Ищу перевод...");
     const translations = await fetchTranslations(word);
-    if (els.wordEnglish.value.trim() !== word) return;
+    if (els.wordEnglish.value.trim() !== word || !autoTranslationActive) return;
     renderTranslationSuggestions(translations);
   }, TRANSLATION_DEBOUNCE_MS);
 }
@@ -1021,7 +1079,7 @@ function toggleWordPanel(open) {
 }
 
 function closeMobileLibrary() {
-  document.querySelector(".sidebar").classList.remove("library-open");
+  document.querySelector("#libraryContent").close();
   document.querySelector("#libraryToggle").setAttribute("aria-expanded", "false");
 }
 
@@ -1054,7 +1112,7 @@ function scheduleWord(word, isCorrect, shouldRender = true) {
   if (!storedWord) return;
 
   storedWord.score = Math.max(0, Math.min(5, storedWord.score + (isCorrect ? 1 : -1)));
-  const days = [0, 1, 2, 4, 7, 14][storedWord.score] || 14;
+  const days = [0, 1, 2, 4, 7, 14][storedWord.score] ?? 14;
   storedWord.dueAt = Date.now() + days * 86400000;
   saveState();
   if (shouldRender) render();
@@ -1145,37 +1203,6 @@ function stableSeed(value) {
     .reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 2166136261);
 }
 
-function getImageCacheKey(word, translation) {
-  return normalize(`${word}|${translation}`);
-}
-
-function buildImagePrompt(word, translation) {
-  const cleanWord = word.trim() || "word";
-  const cleanTranslation = translation.trim() || "meaning";
-  return [
-    "one clear educational vocabulary image",
-    `concept: ${cleanWord}`,
-    `meaning: ${cleanTranslation}`,
-    "show exactly one main object or one simple everyday situation that explains the word",
-    "clean realistic storybook illustration, sharp subject, simple background, strong silhouette",
-    "minimal composition, no clutter, no collage, no extra random objects, no distorted objects",
-    "no written text, no letters, no captions, no watermark, no logo",
-    "16:9 landscape flashcard image, centered subject, easy to understand in one second"
-  ].join(", ");
-}
-
-function generateWordImage(word, translation) {
-  const cacheKey = getImageCacheKey(word, translation);
-  if (imageCache[cacheKey]) return imageCache[cacheKey];
-
-  const prompt = buildImagePrompt(word, translation);
-  const seed = stableSeed(`${word}|${translation}`);
-  const url = `${AI_IMAGE_ENDPOINT}${encodeURIComponent(prompt)}?width=1024&height=576&seed=${seed}&nologo=true&enhance=true&model=flux`;
-  imageCache[cacheKey] = url;
-  saveImageCache();
-  return url;
-}
-
 function generateFallbackImage(word, translation) {
   const cleanWord = word.trim() || "word";
   const cleanTranslation = translation.trim() || "перевод";
@@ -1192,9 +1219,6 @@ function generateFallbackImage(word, translation) {
       <rect width="640" height="360" rx="28" fill="url(#bg)"/>
       <rect x="22" y="22" width="596" height="316" rx="24" fill="#ffffff" opacity="0.70"/>
       ${scene.markup}
-      <rect x="34" y="262" width="572" height="58" rx="16" fill="#ffffff" opacity="0.92"/>
-      <text x="58" y="298" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="800" fill="#1f2933">${escapeSvg(cleanWord)}</text>
-      <text x="390" y="298" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#687382" text-anchor="middle">${escapeSvg(cleanTranslation)}</text>
     </svg>
   `;
 
@@ -1430,7 +1454,7 @@ function sceneAssociation(word, translation) {
     <path d="M292 150 C334 128 360 126 392 132" fill="none" stroke="#d99a2b" stroke-width="12" stroke-linecap="round"/>
     <rect x="330" y="64" width="178" height="48" rx="12" fill="#ffffff" opacity="0.92"/>
     <text x="419" y="96" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2933" text-anchor="middle">${escapeSvg(word)}</text>
-    <text x="320" y="238" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#687382" text-anchor="middle">ассоциация: ${escapeSvg(translation)}</text>
+
   `;
 }
 
@@ -1441,43 +1465,41 @@ function escapeSvg(value) {
     .replaceAll(">", "&gt;");
 }
 
+// The two bundled sheets also work when the dictionary is offline.
+const illustratedWords = [
+  "sunset", "cat", "moon", "sunflower", "lighthouse", "city", "forest", "sailboat",
+  "castle", "tiger", "gate", "balloon", "flower", "aurora", "fox", "mountain",
+  "burrow", "wander", "cloak", "book", "apple", "door", "river", "house",
+  "wizard", "king", "light", "shadow", "journey", "whisper", "hill", "money"
+];
+
 function renderGeneratedPreview() {
   const word = els.wordEnglish.value.trim();
   const translation = els.wordRussian.value.trim();
-  const image = word && translation ? generateWordImage(word, translation) : "";
-
   els.generatedPreview.innerHTML = "";
-  if (!image) {
+  if (!word || !translation) {
     els.generatedPreview.textContent = "Сцена появится после перевода";
     return;
   }
 
-  const img = document.createElement("img");
-  img.src = image;
-  img.alt = word || "preview";
-  img.onerror = () => {
-    img.src = generateFallbackImage(word, translation);
-  };
-  els.generatedPreview.append(img);
+  els.generatedPreview.append(visualNode({en:word,ru:translation},"preview-art"));
 }
 
 function visualNode(word, className = "word-thumb") {
   const node = document.createElement("div");
   node.className = className;
-
-  if (word.image) {
-    const img = document.createElement("img");
-    img.src = word.image;
-    img.alt = word.en;
-    img.onerror = () => {
-      img.src = generateFallbackImage(word.en, word.ru);
-      img.onerror = null;
-    };
-    node.append(img);
-  } else {
-    node.textContent = shortLabel(word);
+  const index = illustratedWords.indexOf(normalize(word.en));
+  if (index >= 0) {
+    node.classList.add("illustration", index < 16 ? "landscape" : "story");
+    node.style.backgroundPosition = (index % 4 * 100/3) + "% " + (Math.floor(index % 16 / 4) * 100/3) + "%";
+    return node;
   }
 
+  const img = document.createElement("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.src = /^data:image\/(png|jpeg|webp);base64,/.test(word.image) ? word.image : generateFallbackImage(word.en, word.ru);
+  node.append(img);
   return node;
 }
 
@@ -1486,19 +1508,20 @@ function renderCollections() {
   els.collectionList.innerHTML = "";
   document.querySelector("#collectionCount").textContent = state.collections.length;
 
-  if (state.collections.length > 2) {
+  if (state.collections.length > 1) {
     const mixedButton = document.createElement("button");
     mixedButton.type = "button";
     mixedButton.className = `collection-button mix-button ${mixMode ? "active" : ""}`;
     const allWords = state.collections.reduce((sum, collection) => sum + collection.words.length, 0);
     mixedButton.innerHTML = `
       <span>
-        <strong>Смешать книги</strong>
-        <span>${formatWordCount(allWords)} · все книги</span>
+        <strong>Все книги</strong>
+        <span>${formatWordCount(allWords)} · общий словарь</span>
       </span>
       <span aria-hidden="true">→</span>
     `;
     mixedButton.addEventListener("click", () => {
+      closeMobileLibrary();
       mixMode = true;
       cardIndex = 0;
       render();
@@ -1544,13 +1567,26 @@ function renderCollections() {
     item.append(button, deleteButton);
     els.collectionList.append(item);
   });
-  BookCovers.observe(els.collectionList);
+
 }
 
 function renderTopbar(collection) {
   els.activeTitle.textContent = collection ? collection.name : "Выберите книгу";
   const words = collection?.words || [];
-  els.totalWords.textContent = words.length;
+  document.querySelector("#focusSearch").disabled = !collection;
+  document.querySelector(".tabs").hidden = !collection;
+  const art = document.querySelector("#bookArt");
+  const title = collection && !collection.mixed ? collection.name : "";
+  if (art.dataset.coverTitle !== title) {
+    if (title) art.dataset.coverTitle = title;
+    else delete art.dataset.coverTitle;
+    art.replaceChildren();
+    if (title) art.textContent = title.slice(0, 1).toUpperCase();
+    else art.innerHTML = uiIcon("book");
+  }
+  BookCovers.observe(document);
+  document.querySelector(".main").classList.toggle("no-book", !collection);
+  document.querySelector(".header-actions").hidden = !collection || !!collection.mixed;
   document.querySelector("#wordCountBadge").textContent = words.length;
   document.querySelector("#collectionSummary").textContent = formatWordCount(words.length);
   document.querySelector("#addWordToggle").disabled = !collection || collection.mixed;
@@ -1559,14 +1595,52 @@ function renderTopbar(collection) {
     document.querySelector("#addWordPanel").classList.add("hidden");
     document.querySelector("#addWordToggle").setAttribute("aria-expanded", "false");
   }
-  els.knownWords.textContent = words.filter((word) => word.score >= 4).length;
-  els.dueWords.textContent = words.filter((word) => word.dueAt <= Date.now()).length;
   els.emptyState.classList.toggle("hidden", Boolean(collection));
   els.workspace.classList.toggle("hidden", !collection);
 }
 
+function editWord(word) {
+  const stored = findStoredWord(word);
+  if (!stored) return;
+  const dialog = document.querySelector("#editWord");
+  const form = dialog.querySelector("#editForm");
+  const message = form.querySelector('[role="alert"]');
+  message.hidden = true;
+  for (const field of ["en", "ru", "example"]) form.elements[field].value = stored[field] || "";
+  form.onsubmit = event => {
+    event.preventDefault();
+    const en = form.elements.en.value.trim();
+    const ru = form.elements.ru.value.trim();
+    const duplicate = findDuplicateWord(en);
+    if (!en || !ru || (duplicate && duplicate.word.id !== stored.id)) {
+      message.hidden = false;
+      message.textContent = !en || !ru ? "Заполни оба поля." : "Слово уже есть в книге «" + duplicate.collection.name + "».";
+      return;
+    }
+    if (en !== stored.en || ru !== stored.ru) {
+      stored.image = "";
+      delete stored.imageKey;
+    }
+    Object.assign(stored, {en, ru, example:form.elements.example.value.trim()});
+    saveState();
+    dialog.close();
+    if (wordSearch && !matchesWordSearch(stored)) wordSearch = els.wordSearch.value = "";
+    render();
+    els.wordList.querySelectorAll(".edit").forEach(button => {
+      if (button.dataset.wordId === stored.id) button.focus({ preventScroll:true });
+    });
+  };
+  dialog.showModal();
+  form.elements.en.focus();
+}
+
 function renderWords(collection) {
   els.wordList.innerHTML = "";
+  document.querySelectorAll(".filter-button").forEach(button => {
+    const selected = wordFilter === button.dataset.filter;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
 
   const visibleWords = getFilteredWords(collection.words);
 
@@ -1600,14 +1674,20 @@ function renderWords(collection) {
         : word.example || "Без примера";
       item.querySelector(".speak").innerHTML = uiIcon("sound");
       item.querySelector(".speak").addEventListener("click", () => speak(word.en));
+      const edit = item.querySelector(".edit");
+      edit.dataset.wordId = word.id;
+      edit.innerHTML = uiIcon("write");
+      edit.onclick = () => editWord(word);
       item.querySelector(".bump").addEventListener("click", () => scheduleWord(word, true));
       item.querySelector(".forget").addEventListener("click", () => scheduleWord(word, false));
       const deleteButton = item.querySelector(".delete");
       if (collection.mixed) {
         deleteButton.disabled = true;
-        deleteButton.title = "Удаление доступно внутри конкретной папки";
+        deleteButton.title = "Для удаления выбери книгу";
       } else {
-        deleteButton.addEventListener("click", () => deleteWord(collection, word.id));
+        deleteButton.addEventListener("click", () => {
+          if (window.confirm("Удалить слово «" + word.en + "» и его прогресс?")) deleteWord(collection, word.id);
+        });
       }
       els.wordList.append(item);
     });
@@ -1619,11 +1699,8 @@ function renderToday(collection) {
   const due = words.filter((word) => word.dueAt <= Date.now()).length;
   const newWords = words.filter((word) => word.score === 0).length;
   const known = words.filter((word) => word.score >= 4).length;
-  const completed = QUIZ_MODES.reduce((sum, mode) => sum + getModeProgress(mode), 0);
-  const total = DAILY_GOAL * QUIZ_MODES.length;
-  const percent = Math.round(completed / total * 100);
-  const nextMode = QUIZ_MODES.find((mode) => getModeProgress(mode) < DAILY_GOAL) || 'en-ru';
-  const finished = completed === total;
+  const { target, completed, total, percent, finished } = getDayPlan();
+  const { nextMode, needsMix } = chooseNextLesson(words, target);
   const metrics = [
     ['due', 'К повтору', due, 'refresh'],
     ['new', 'Новые', newWords, 'write'],
@@ -1631,40 +1708,44 @@ function renderToday(collection) {
     ['all', 'Всего слов', words.length, 'book']
   ];
   els.todayDashboard.innerHTML = `
-    <section class="today-hero glow-panel">
+    <section class="today-hero">
       <div class="hero-copy">
-        <p class="eyebrow">${uiIcon('calendar')} План на сегодня</p>
-        <h3>${finished ? 'Отличная работа. Цель достигнута.' : 'Слова становятся твоими.'}</h3>
-        <p>${finished ? 'Четыре упражнения позади, новая звезда в твоей серии. Можно вернуться к чтению или повторить знакомое.' : 'Закрой 4 упражнения по 10 слов. Сначала повторяем то, чему нужно внимание, и закрепляем новые открытия.'}</p>
-        <button class="hero-continue" data-start-mode="${nextMode}" type="button" ${words.length ? '' : 'disabled'}>${finished ? 'Повторить слова' : completed ? 'Продолжить занятие' : 'Начать занятие'} ${uiIcon('arrow')}</button>
+        <p class="eyebrow">${uiIcon('calendar')} <time datetime="${getTodayKey()}">${new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", weekday: "long" }).format(new Date())}</time></p>
+        <h2>${!target ? 'Добавь первое<br><em>слово</em>' : finished ? 'Цель дня<br><em>достигнута!</em>' : 'План на<br><em>сегодня</em>'}</h2>
+        <p class="daily-brief">${!target ? 'Сохрани слово с переводом, чтобы начать.' : finished ? 'Все четыре урока пройдены. Можно закрепить результат.' : `4 урока по ${formatWordCount(target)}${state.collections.length>1 ? ' · по всей библиотеке' : ''}`}</p>
+        ${target ? `<div class="plan-bar"><div class="progress-stack" role="progressbar" aria-label="Дневной план" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${completed}">
+          ${QUIZ_MODES.map(mode=>`<i><b style="width:${100 * getModeProgress(mode,target) / target}%"></b></i>`).join('')}
+        </div><span>${completed} / ${total}</span></div>` : ''}
+        <button class="primary-button hero-continue" ${target ? `data-start-mode="${nextMode}"` : 'data-add-first'} type="button" ${needsMix ? 'data-mix-books' : ''}>${!target ? 'Добавить слово' : needsMix ? 'Заниматься по всем книгам' : finished ? 'Повторить слова' : completed ? 'Продолжить урок' : 'Начать занятие'} ${uiIcon('arrow')}</button>
       </div>
-      <div class="today-meter" role="progressbar" aria-label="Дневной план" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${completed}">
-        <svg viewBox="0 0 160 160" aria-hidden="true"><circle class="meter-track" cx="80" cy="80" r="64"/><circle class="meter-fill" cx="80" cy="80" r="64" stroke-dasharray="402.124" stroke-dashoffset="${402.124 * (1 - completed / total)}"/></svg>
-        <div><strong>${percent}%</strong><span>${completed} / ${total}</span></div>
-      </div>
     </section>
-    <section class="today-metrics" aria-label="Состояние словаря">
-      ${metrics.map(([filter, label, value, icon]) => `<button class="metric-tile metric-${filter} glow-panel" type="button" data-dashboard-filter="${filter}"><span class="metric-icon" aria-hidden="true">${uiIcon(icon)}</span><span class="metric-copy"><span>${label}</span><strong>${value}</strong></span>${uiIcon('chevron')}</button>`).join('')}
-    </section>
-    <section class="lesson-grid" aria-label="Прогресс по упражнениям">${QUIZ_MODES.map((mode) => renderLessonCard(mode, words.length)).join('')}</section>
-    <section class="context-invitation glow-panel" aria-label="Слова в контексте">
-      <div><p class="eyebrow">${uiIcon('book')} Практика по твоей книге</p><h3>Вспомни слово внутри истории</h3><p>Заполни пропуск в сохранённом предложении. ${BookWordsContext.eligible(words).length} слов с подходящими примерами.</p></div>
-      <button class="primary-button" data-start-mode="context" type="button">В контексте ${uiIcon('arrow')}</button>
-    </section>
+    <div class="lesson-heading"><h3>Уроки дня</h3><span>${QUIZ_MODES.filter(mode => target && getModeProgress(mode, target) >= target).length} из 4</span></div>
+    <section class="lesson-grid" aria-label="Прогресс по упражнениям">${QUIZ_MODES.map((mode) => renderLessonCard(mode, words, target)).join('')}</section>
+    <div class="lesson-heading"><h3>Дополнительная практика</h3></div>
     <div class="extra-practice">
-      <button type="button" data-start-mode="repair"><strong>Работа над ошибками</strong><span>${formatWordCount(words.filter(word => word.needsRepair).length)} на разбор</span></button>
-      <button type="button" data-start-mode="letters"><strong>Собери слово</strong><span>Составь ответ из букв по переводу</span></button>
+      <button type="button" data-open-pairs aria-haspopup="dialog">${uiIcon('cards')}<strong>Найди пары</strong><span>Соедини слово с переводом</span></button>
+      <button type="button" data-start-mode="context">${uiIcon('book')}<strong>В контексте</strong><span>${BookWordsContext.eligible(words).length ? 'Заполни пропуск в примере' : 'Добавь пример из книги'}</span></button>
+      <button type="button" data-start-mode="letters">${uiIcon('write')}<strong>Собери слово</strong><span>Расставь буквы по порядку</span></button>
+      <button type="button" data-start-mode="repair">${uiIcon('refresh')}<strong>Работа над ошибками</strong><span>${formatWordCount(words.filter(word => word.needsRepair).length)} на разбор</span></button>
     </div>
-    <div class="learning-note">${uiIcon('spark')}<span>${words.length < DAILY_GOAL ? `Для полной дневной цели добавь ещё ${DAILY_GOAL - words.length} слов. Уже добавленные можно тренировать сейчас.` : 'Одна звезда за полный дневной план. Семь звёзд за семь дней подряд.'}</span><span class="note-stars" aria-label="${streak.stars} звёзд из 7">${Array.from({length: MAX_STARS}, (_, index) => `<span class="${index < streak.stars ? 'filled' : ''}" aria-hidden="true">★</span>`).join('')}</span></div>
+    <div class="lesson-heading"><h3>Мой словарь</h3></div>
+    <section class="today-metrics" aria-label="Состояние словаря">
+      ${metrics.map(([filter, label, value, icon]) => `<button class="metric-tile metric-${filter}" type="button" data-dashboard-filter="${filter}">${uiIcon(icon)}<span>${label}</span><strong>${value}</strong>${uiIcon('chevron')}</button>`).join('')}
+    </section>
   `;
+  els.todayDashboard.querySelector('[data-add-first]')?.addEventListener('click', () => {
+    if (collection.mixed) document.querySelector("#libraryToggle").click();
+    else toggleWordPanel(true);
+  });
+  document.dispatchEvent(new Event('bookwords:collection'));
   els.todayDashboard.querySelectorAll('[data-start-mode]').forEach((button) => {
     button.addEventListener('click', () => {
-      setActiveTab('quiz');
-      setQuizMode(button.dataset.startMode);
+      startLesson(button.dataset.startMode, button.hasAttribute('data-mix-books'));
     });
   });
   els.todayDashboard.querySelectorAll('[data-dashboard-filter]').forEach((button) => {
     button.addEventListener('click', () => {
+      els.wordSearch.value = wordSearch = "";
       wordFilter = button.dataset.dashboardFilter;
       document.querySelectorAll('.filter-button').forEach((filter) => {
         filter.classList.toggle('active', filter.dataset.filter === wordFilter);
@@ -1675,36 +1756,34 @@ function renderToday(collection) {
   });
 }
 
-function renderLessonCard(mode, wordCount) {
+function renderLessonCard(mode, words, target) {
   const progress = getModeProgress(mode);
-  const left = Math.max(0, DAILY_GOAL - progress);
-  const wordsMissing = Math.max(0, DAILY_GOAL - wordCount);
-  const note = wordsMissing && progress >= wordCount ? `Добавь еще ${wordsMissing} слов` : left ? `Осталось ${left}` : "Готово";
-  const percent = Math.round((progress / DAILY_GOAL) * 100);
-  const lesson = {
-    "en-ru": ["Английский → Русский", "Узнай значение слова", "EN"],
-    "ru-en": ["Русский → Английский", "Вспомни английское слово", "RU"],
-    spell: ["Правописание", "Закрепи слово по буквам", uiIcon("write")],
-    listen: ["На слух", "Услышь и запиши", uiIcon("sound")]
+  const left = Math.max(0, target - progress);
+  const needsMix = target > 0 && (!words.length || (left && !pendingWords(words, mode).length));
+  const action = !target ? 'Добавь слова' : needsMix ? 'Все книги' : !left ? 'Повторить' : progress ? 'Продолжить' : 'Начать';
+  const percent = target ? Math.round((progress / target) * 100) : 0;
+  const [name, hint, symbol] = {
+    "en-ru": ["EN → RU", "Выбери перевод", "A"],
+    "ru-en": ["RU → EN", "Вспомни слово", "Я"],
+    spell: ["Правописание", "Напиши по памяти", uiIcon("write")],
+    listen: ["На слух", "Послушай и запиши", uiIcon("sound")]
   }[mode];
 
-  return `
-    <article class="lesson-card glow-panel ${left ? "" : "is-complete"}">
-      <span class="lesson-icon" aria-hidden="true">${left ? lesson[2] : "✓"}</span>
-      <div class="lesson-copy">
-        <h4>${mode === "en-ru" ? "EN → RU" : mode === "ru-en" ? "RU → EN" : lesson[0]}</h4>
-        <p>${note}</p>
-      </div>
-      <div class="lesson-progress"><strong>${progress} <span>/ ${DAILY_GOAL}</span></strong><div class="lesson-track" role="progressbar" aria-label="${lesson[0]}" aria-valuemin="0" aria-valuemax="${DAILY_GOAL}" aria-valuenow="${progress}"><span style="width: ${percent}%"></span></div></div>
-      <button type="button" data-start-mode="${mode}" aria-label="${left ? "Начать" : "Повторить"}: ${lesson[0]}" ${wordCount ? "" : "disabled"}>${left ? "Начать" : "Повторить"} ${uiIcon("arrow")}</button>
-    </article>
-  `;
+  return `<button class="lesson-card glow-panel ${left || !target ? '' : 'is-complete'}" type="button"
+      data-start-mode="${mode}" aria-label="${action} · ${name} · ${progress} из ${target}" ${needsMix ? 'data-mix-books' : ''} ${target ? "" : "disabled"}>
+      <span class="lesson-icon" aria-hidden="true"><i>${symbol}</i></span>
+      <span class="lesson-arrow">${left || !target ? uiIcon("arrow") : '✓'}</span>
+      <strong>${name}</strong>
+      <span class="lesson-hint">${needsMix ? 'Продолжить со всеми книгами' : !left && target ? 'Готово · повторить' : hint}</span>
+      <span class="lesson-progress"><span class="lesson-track"><i style="width:${percent}%"></i></span>${progress} / ${target}</span>
+    </button>`;
 }
 
 function renderCard(collection) {
   const words = collection.words;
   document.querySelector("#cardPosition").textContent = words.length ? `${cardIndex + 1} / ${words.length}` : "";
   if (!words.length) {
+    els.flashcard.onclick = null;
     els.flashcard.innerHTML = `<div class="empty-list">Добавь слова, и здесь появятся карточки.</div>`;
     return;
   }
@@ -1724,8 +1803,8 @@ function renderCard(collection) {
         </div>
         <button class="speak-card" type="button" aria-label="Произнести слово">${uiIcon("sound")}</button>
       </div>
-      <button type="button" class="ghost-button reveal-button">Показать перевод</button>
-      <div class="card-reveal hidden">
+      <button type="button" class="ghost-button reveal-button" aria-controls="cardTranslation">Показать перевод</button>
+      <div id="cardTranslation" class="card-reveal hidden" tabindex="-1" role="group" aria-label="Перевод и пример">
         <p class="big-translation">${escapeHtml(word.ru)}</p>
         <p class="example">${escapeHtml(word.example || "Добавь пример из книги, чтобы слово жило в контексте.")}</p>
         <p class="dictionary-links">Значения и примеры: <a href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(word.en.toLowerCase())}" target="_blank" rel="noopener noreferrer">Cambridge ↗</a></p>
@@ -1742,13 +1821,15 @@ function renderCard(collection) {
     event.stopPropagation();
     speak(word.en);
   });
-  const revealCard = () => {
-    els.flashcard.querySelector(".card-reveal").classList.remove("hidden");
+  els.flashcard.onclick = () => {
+    els.flashcard.onclick = null;
+    const translation = els.flashcard.querySelector(".card-reveal");
+    translation.classList.remove("hidden");
     els.flashcard.querySelector(".reveal-button").classList.add("hidden");
     els.flashcard.querySelector(".card-hint").textContent = "Перевод открыт";
+    translation.focus({ preventScroll: true });
+    translation.scrollIntoView({ block: "nearest", behavior: "instant" });
   };
-  els.flashcard.onclick = revealCard;
-  els.flashcard.querySelector(".dictionary-links").addEventListener("click", (event) => event.stopPropagation());
   els.flashcard.querySelectorAll("[data-memory]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -1779,6 +1860,7 @@ function applyMemoryGrade(word, grade) {
     renderTopbar(collection);
     renderWords(collection);
     renderCard(collection);
+    els.flashcard.querySelector(".reveal-button")?.focus({ preventScroll: true });
   }
 }
 
@@ -1819,7 +1901,7 @@ function renderContextEditor(collection) {
       return;
     }
     findStoredWord(word).example = field.value.trim();
-    saveState(); contextReview = false; renderQuiz(getActiveCollection());
+    saveState(); repeatRound = null; renderQuiz(getActiveCollection());
   });
 }
 
@@ -1896,30 +1978,95 @@ function addLetterTiles(answer) {
   refresh();
 }
 
+function beginRepeatRound(collection) {
+  repeatRound = { book: collection.id, mode: quizMode, date: getTodayKey(), solved: new Set() };
+}
+
+function getLessonWords(words) {
+  if (repeatRound) {
+    if (repeatRound.solved.size >= DAILY_GOAL) return [];
+    return words.filter(word => !repeatRound.solved.has(word.id));
+  }
+  if (quizMode === 'context') {
+    if (getContextProgress(words) >= DAILY_GOAL) return [];
+  } else if (getModeProgress(quizMode) >= getLessonTarget()) return [];
+  return pendingWords(words, quizMode);
+}
+
+function renderLessonResult(collection) {
+  const { target, completed, total, finished } = getDayPlan();
+  const { nextMode, needsMix } = chooseNextLesson(collection.words, target);
+  const labels = { 'en-ru': 'EN → RU', 'ru-en': 'RU → EN', spell: 'Правописание', listen: 'На слух' };
+  const title = repeatRound ? 'Повторение завершено' : finished ? 'Цель дня достигнута'
+    : getModeProgress(quizMode, target) < target ? 'Упражнение по этой книге завершено' : 'Упражнение завершено';
+  const nextLabel = (needsMix ? 'Все книги' : 'Дальше') + ' · ' + labels[nextMode];
+  const progress = repeatRound ? 'Повторили ' + formatWordCount(repeatRound.solved.size)
+    : labels[quizMode] + ' · ' + getModeProgress(quizMode, target) + ' из ' + target;
+  els.quizCard.innerHTML = `<section class="lesson-result">
+    <p class="prompt">${progress}</p>
+    <h3>${title}</h3>
+    <p class="context-help">Выполнено за день · ${completed} из ${total}.${needsMix ? ' Продолжим со словами из других книг.' : ''}</p>
+    <div class="context-actions">
+      ${finished ? '' : `<button id="nextLesson" class="primary" type="button">${nextLabel}</button>`}
+      <button id="backToPlan" class="${finished ? 'primary' : 'ghost-button'}" type="button">К плану на сегодня</button>
+      <button id="retryLesson" class="ghost-button" type="button">Повторить ещё</button>
+    </div>
+  </section>`;
+  const next = els.quizCard.querySelector('#nextLesson');
+  if (next) next.onclick = () => startLesson(nextMode, needsMix);
+  els.quizCard.querySelector('#retryLesson').onclick = () => { beginRepeatRound(collection); renderQuiz(collection); };
+  const back = els.quizCard.querySelector('#backToPlan');
+  back.onclick = () => {
+    repeatRound = null;
+    setActiveTab('today');
+    els.todayDashboard.querySelector('[data-start-mode]')?.focus();
+  };
+  (next || back).focus({ preventScroll: true });
+}
+
 function renderQuiz(collection) {
+  ensureStudyDay();
+  if (repeatRound && (repeatRound.book !== collection.id || repeatRound.mode !== quizMode || repeatRound.date !== dailyGoal.date)) {
+    repeatRound = null;
+  }
+  quizWaitingForNext = false;
   els.quizCard.onkeydown = null;
   els.quizCard.classList.remove("answer-correct", "answer-incorrect");
   delete els.quizCard.dataset.verdict;
-  document.querySelectorAll(".mode-button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === quizMode)));
+  document.querySelectorAll(".mode-button").forEach((button) => {
+    const active = button.dataset.mode === quizMode;
+    button.setAttribute("aria-pressed", String(active));
+    const controls = button.parentElement;
+    if (active && controls.scrollWidth > controls.clientWidth) {
+      button.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+    }
+  });
   const words = quizMode === 'context' ? BookWordsContext.eligible(collection.words) : collection.words;
   if (quizMode === 'context' && !words.length) { renderContextEditor(collection); return; }
-  if (quizMode === 'context' && !contextReview && getContextProgress(words) >= Math.min(DAILY_GOAL, words.length)) {
-    quizWaitingForNext = false; currentQuizWord = null; els.quizCard.onkeydown = null;
+  const extra = quizMode === 'letters' || quizMode === 'repair';
+  const candidates = extra ? words : getLessonWords(words);
+  if (quizMode === 'context' && !candidates.length) {
+    currentQuizWord = null;
     els.quizCard.innerHTML = `<p class="prompt">Практика завершена</p><h3>Слова снова стали частью истории.</h3><p class="context-help">Сегодня в этой книге: ${getContextProgress(words)} / ${Math.min(DAILY_GOAL, words.length)}. Можно повторить примеры или добавить новые.</p><div class="context-actions"><button id="repeatContext" class="primary" type="button">Повторить ещё</button><button id="editContext" class="ghost-button" type="button">Добавить примеры</button></div>`;
-    els.quizCard.querySelector('#repeatContext').onclick = () => { contextReview = true; renderQuiz(collection); };
+    const repeat = els.quizCard.querySelector('#repeatContext');
+    repeat.onclick = () => { beginRepeatRound(collection); renderQuiz(collection); };
+    repeat.focus({ preventScroll: true });
     els.quizCard.querySelector('#editContext').onclick = () => renderContextEditor(collection);
     return;
   }
   if (!words.length) {
+    currentQuizWord = null;
     els.quizCard.innerHTML = `<div class="empty-list">Для теста нужно хотя бы одно слово.</div>`;
     return;
   }
 
-  quizWaitingForNext = false;
-  const extra = quizMode === 'letters' || quizMode === 'repair';
   if (extra) {
     if (!prepareExtraWord(collection)) return;
-  } else currentQuizWord = pickQuizWord(words);
+  } else if (!candidates.length) {
+    currentQuizWord = null;
+    renderLessonResult(collection);
+    return;
+  } else currentQuizWord = pickQuizWord(candidates);
   const promptMap = {
     "en-ru": ["Переведи на русский", currentQuizWord.en, currentQuizWord.ru],
     "ru-en": ["Переведи на английский", currentQuizWord.ru, currentQuizWord.en],
@@ -1938,22 +2085,26 @@ function renderQuiz(collection) {
     }, 200);
   }
 
-  const choices = quizMode === "en-ru" || quizMode === "ru-en" ? buildChoices(words, answer) : "";
+  const choices = quizMode === "en-ru" || quizMode === "ru-en" ? buildChoices(words, answer) : [];
   els.quizCard.innerHTML = `
     <div class="answer-effect" aria-hidden="true"></div>
     <p class="prompt">${label}</p>
     ${quizMode === 'context' ? `<p class="context-source">${escapeHtml(currentQuizWord.collectionName || collection.name)} · ${getContextProgress(words)} / ${Math.min(DAILY_GOAL, words.length)} сегодня</p><blockquote class="context-sentence" lang="en">${contextSentence(BookWordsContext.create(currentQuizWord))}</blockquote><p class="context-help">Вспомни слово по смыслу предложения.</p>` : `<h3>${escapeHtml(question)}</h3><button class="ghost-button speak-quiz" id="speakQuizWord" type="button">${uiIcon("sound")} Слушать произношение</button>`}
     ${
-      choices
+      choices.length > 1
         ? `<div class="choice-grid">${choices.map((choice) => `<button type="button" data-answer="${escapeHtml(choice)}">${escapeHtml(choice)}</button>`).join("")}</div>`
-        : `<div class="answer-row"><input id="quizAnswer" type="text" lang="en" aria-label="Ответ на английском" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Напиши слово…" /><button class="primary" id="checkAnswer" type="button">Проверить</button></div>`
+        : `<div class="answer-row"><input id="quizAnswer" type="text" ${quizMode === "en-ru" ? 'lang="ru" aria-label="Ответ на русском"' : 'lang="en" aria-label="Ответ на английском"'} autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Напиши слово…" /><button class="primary" id="checkAnswer" type="button">Проверить</button></div>`
     }
     <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
     <div id="correctAnswer" class="correct-answer hidden" aria-live="polite"></div>
     <button class="ghost-button" id="skipQuiz" type="button">Следующее слово</button>
   `;
 
-  els.quizCard.querySelector("#speakQuizWord")?.addEventListener("click", () => speak(currentQuizWord.en));
+  const speaker = els.quizCard.querySelector("#speakQuizWord");
+  if (speaker && (quizMode === 'ru-en' || quizMode === 'spell')) {
+    speaker.innerHTML = uiIcon("sound") + " Подсказка · послушать ответ";
+  }
+  speaker?.addEventListener("click", () => speak(currentQuizWord.en));
   if (extra) {
     els.quizCard.querySelector('#speakQuizWord')?.remove();
     els.quizCard.querySelector('.prompt').append(' · ' + (extraRound.index + 1) + ' из ' + extraRound.ids.length);
@@ -1970,12 +2121,13 @@ function renderQuiz(collection) {
     if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
-      submitTypedQuizAnswer(answer);
+      if (!event.repeat && !event.isComposing) submitTypedQuizAnswer(answer);
     }
   });
   els.quizCard.querySelector("#skipQuiz").addEventListener("click", () => goToNextQuizWord());
   els.quizCard.onkeydown = (event) => {
     if (event.key !== "Enter") return;
+    if (event.repeat) { event.preventDefault(); return; }
     if (event.target.closest('button')) return;
     event.preventDefault();
     submitTypedQuizAnswer(answer);
@@ -1986,37 +2138,43 @@ function renderQuiz(collection) {
 
 function focusQuizInput() {
   if (activeTab !== "quiz") return;
-  const input = els.quizCard.querySelector("#quizAnswer");
+  const input = els.quizCard.querySelector("#quizAnswer, [data-answer]");
   if (!input) return;
 
   requestAnimationFrame(() => {
+    if (!input.isConnected || activeTab !== "quiz" || quizWaitingForNext) return;
     input.focus({ preventScroll: true });
-    input.select();
+    input.select?.();
   });
 }
 
 function pickQuizWord(words) {
-  const completedForMode = dailyGoal.modes[quizMode] || [];
-  const remainingForMode = words.filter((word) => !completedForMode.includes(word.id));
-  const available = getModeProgress(quizMode) < DAILY_GOAL && remainingForMode.length ? remainingForMode : words;
+  const others = words.filter(word => word.id !== currentQuizWord?.id);
+  const available = others.length ? others : words;
   const due = available.filter((word) => word.dueAt <= Date.now());
   const source = due.length ? due : available;
   return source[Math.floor(Math.random() * source.length)];
 }
 
 function buildChoices(words, answer) {
-  const pool = words
-    .map((word) => (quizMode === "en-ru" ? word.ru : word.en))
-    .filter((value) => value !== answer);
-  const shuffled = [...new Set(pool)].sort(() => Math.random() - 0.5).slice(0, 3);
-  return [answer, ...shuffled].sort(() => Math.random() - 0.5);
+  const [questionKey, answerKey] = quizMode === "en-ru" ? ["en", "ru"] : ["ru", "en"];
+  const pool = new Map();
+  for (const word of words) {
+    if (normalize(word[questionKey]) === normalize(currentQuizWord[questionKey])) continue;
+    const key = normalize(word[answerKey]);
+    if (key !== normalize(answer)) pool.set(key, word[answerKey]);
+  }
+  return shuffleItems([answer, ...shuffleItems(pool.values()).slice(0, 3)]);
 }
 
-function getAnswerFeedback(isCorrect, answer, progressResult) {
+function getAnswerFeedback(isCorrect, progressResult) {
   const nextHint = "Нажми Enter, чтобы перейти дальше.";
-  if (!isCorrect) return `Почти. Правильный ответ: ${answer}. ${nextHint}`;
+  if (!isCorrect) return quizMode === 'repair'
+    ? 'Пока неверно. Оставим слово на повторение.'
+    : 'Пока неверно. Вернёмся к слову в «Работе над ошибками».';
   if (quizMode === 'repair') return 'Верно. Слово снято с разбора ошибок. ' + nextHint;
   if (quizMode === 'letters') return 'Верно. Слово собрано. ' + nextHint;
+  if (repeatRound) return 'Верно. Слово повторено. ' + nextHint;
   if (quizMode === 'context') return `Верно. ${progressResult.counted ? 'Слово засчитано в практике по контексту.' : 'Ты уже вспомнил это слово сегодня.'} ${nextHint}`;
   if (progressResult.completed) return `Верно. Цель дня закрыта. ${nextHint}`;
   if (progressResult.counted) return `Верно. Прогресс засчитан. ${nextHint}`;
@@ -2027,9 +2185,6 @@ function goToNextQuizWord() {
   const collection = getActiveCollection();
   if (collection && activeTab === "quiz") {
     if (extraRound && (quizMode === 'letters' || quizMode === 'repair')) extraRound.index += 1;
-    renderTopbar(collection);
-    renderWords(collection);
-    renderCard(collection);
     renderDailyGoal();
     renderQuiz(collection);
   }
@@ -2047,15 +2202,17 @@ function submitTypedQuizAnswer(answer) {
 }
 
 function checkAnswer(value, answer) {
-  if (quizWaitingForNext) {
-    goToNextQuizWord();
-    return;
-  }
+  if (quizWaitingForNext || !currentQuizWord) return;
 
   const feedback = els.quizCard.querySelector("#feedback");
   if (!String(value).trim()) { feedback.textContent = 'Впиши слово перед проверкой.'; return; }
   const correctAnswer = els.quizCard.querySelector("#correctAnswer");
-  const isCorrect = normalize(value) === normalize(answer);
+  quizWaitingForNext = true;
+  const input = els.quizCard.querySelector('#quizAnswer');
+  if (input) input.readOnly = true;
+  const isCorrect = normalize(value) === normalize(answer)
+    || (quizMode === 'en-ru' && Boolean(input) && answer.split(/[,;]/).some(part => normalize(part) === normalize(value)));
+  if (isCorrect && repeatRound) repeatRound.solved.add(currentQuizWord.id);
   const stored = findStoredWord(currentQuizWord);
   if (stored && !isCorrect) stored.needsRepair = true;
   if (stored && isCorrect && quizMode === 'repair') delete stored.needsRepair;
@@ -2065,7 +2222,7 @@ function checkAnswer(value, answer) {
   }
   playAnswerSound(isCorrect);
   const progressResult = recordLessonProgress(currentQuizWord.id, quizMode, isCorrect);
-  feedback.textContent = getAnswerFeedback(isCorrect, answer, progressResult);
+  feedback.textContent = getAnswerFeedback(isCorrect, progressResult);
   feedback.className = `feedback ${isCorrect ? "good" : "bad"}`;
   if (correctAnswer) {
     correctAnswer.classList.toggle("hidden", isCorrect);
@@ -2080,15 +2237,12 @@ function checkAnswer(value, answer) {
     correctAnswer.classList.remove('hidden');
     correctAnswer.innerHTML = `<strong>${escapeHtml(currentQuizWord.en)}</strong> — ${escapeHtml(currentQuizWord.ru)}<button id="speakContext" class="ghost-button" type="button">${uiIcon('sound')} Послушать предложение</button>`;
     correctAnswer.querySelector('button').onclick = () => speak(currentQuizWord.example);
-    els.quizCard.querySelector('#quizAnswer').readOnly = true;
   }
   showAnswerAnimation(isCorrect, value, answer);
   if (quizMode === 'letters' || quizMode === 'repair') {
-    els.quizCard.querySelector('#quizAnswer').readOnly = true;
     els.quizCard.querySelectorAll('.letter-tray button').forEach(button => button.disabled = true);
   }
   scheduleWord(currentQuizWord, isCorrect, false);
-  quizWaitingForNext = true;
 
   els.quizCard.querySelectorAll("[data-answer], #checkAnswer").forEach((button) => {
     button.disabled = true;
@@ -2096,8 +2250,12 @@ function checkAnswer(value, answer) {
 
   const skipButton = els.quizCard.querySelector("#skipQuiz");
   if (skipButton) {
-    skipButton.textContent = "Следующее слово";
+    const words = getActiveCollection().words;
+    const last = extraRound ? extraRound.index + 1 >= extraRound.ids.length
+      : !getLessonWords(quizMode === 'context' ? BookWordsContext.eligible(words) : words).length;
+    skipButton.textContent = last ? "Итоги урока" : "Следующее слово";
     skipButton.focus({ preventScroll: true });
+    skipButton.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
 }
 
@@ -2141,7 +2299,7 @@ function deleteCollection(collectionId) {
   const collection = state.collections.find((item) => item.id === collectionId);
   if (!collection) return;
 
-  const wordLabel = collection.words.length === 1 ? "1 слово" : `${collection.words.length} слов`;
+  const wordLabel = formatWordCount(collection.words.length);
   const confirmed = window.confirm(`Удалить книгу "${collection.name}" и все её слова (${wordLabel})?`);
   if (!confirmed) return;
 
@@ -2153,7 +2311,7 @@ function deleteCollection(collectionId) {
     cardIndex = 0;
   }
 
-  if (state.collections.length <= 2) {
+  if (state.collections.length <= 1) {
     mixMode = false;
   }
 
@@ -2169,7 +2327,7 @@ function pruneDailyGoalProgress() {
     dailyGoal.modes[mode] = (dailyGoal.modes[mode] || []).filter((wordId) => existingWordIds.has(wordId));
   });
 
-  dailyGoal.completed = isDailyGoalComplete();
+  dailyGoal.completed = getDayPlan().finished;
 }
 
 function escapeHtml(value) {
@@ -2242,27 +2400,27 @@ function importBackup(file) {
     try {
       const backup = JSON.parse(reader.result);
       const nextState = backup.state || backup;
-      if (!nextState.collections || !Array.isArray(nextState.collections)) {
+      if (!Array.isArray(nextState.collections) || !nextState.collections.every(book =>
+        book?.id && typeof book.name === "string" && Array.isArray(book.words) &&
+        book.words.every(word => word?.id && typeof word.en === "string" && typeof word.ru === "string" &&
+          (!word.example || typeof word.example === "string") && Number.isFinite(word.score)))) {
         throw new Error("Invalid backup");
       }
-
+      backupSyncSnapshot(createDataSnapshot(), 'local');
       state = nextState;
       dailyGoal = normalizeDailyGoal(backup.dailyGoal);
-      streak = backup.streak ? {
-        stars: Math.max(0, Math.min(MAX_STARS, Number(backup.streak.stars) || 0)),
-        lastStudyDate: backup.streak.lastStudyDate || "",
-        lastAwardDate: backup.streak.lastAwardDate || ""
-      } : loadStreak();
+      streak = backup.streak ? normalizeStreak(backup.streak) : loadStreak();
       imageCache = backup.imageCache && typeof backup.imageCache === "object" ? backup.imageCache : {};
       activeCollectionId = state.collections[0]?.id || null;
+      mixMode = false;
       cardIndex = 0;
 
       saveState();
       saveDailyGoal();
       saveStreak();
-      saveImageCache();
-      refreshGeneratedImages();
+      localStorage.setItem(IMAGE_CACHE_KEY,JSON.stringify(imageCache));
       render();
+      document.querySelector("#syncNotice").textContent = "Словарь загружен. Книг в библиотеке — " + state.collections.length + ".";
     } catch {
       alert("Не удалось импортировать файл. Проверь, что это backup BookWords.");
     } finally {
@@ -2282,7 +2440,7 @@ function render() {
 
   if (!collection) return;
   renderToday(collection);
-  renderWords(collection);
+  if (activeTab === "words") renderWords(collection);
   renderCard(collection);
   if (activeTab === "quiz") renderQuiz(collection);
 }
@@ -2290,6 +2448,7 @@ function render() {
 function setActiveTab(tabName) {
   const previousTab = activeTab;
   activeTab = tabName;
+  window.scrollTo(0, 0);
   document.body.classList.toggle("is-studying", tabName === "quiz");
   document.dispatchEvent(new Event("bookwords:viewchange"));
   document.querySelectorAll(".tab").forEach((tab) => {
@@ -2311,15 +2470,34 @@ function setActiveTab(tabName) {
   if (tabName !== "quiz" && "speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
+function startLesson(mode, useAllBooks = false) {
+  if (useAllBooks && !mixMode && state.collections.length > 1) {
+    mixMode = true;
+    cardIndex = 0;
+    const collection = getActiveCollection();
+    renderCollections();
+    renderTopbar(collection);
+    renderDailyGoal();
+    renderCard(collection);
+  }
+  window.scrollTo(0, 0);
+  setQuizMode(mode);
+  if (activeTab !== "quiz") setActiveTab("quiz");
+}
+
 function setQuizMode(modeName) {
   if (!ALL_LESSON_MODES.includes(modeName)) return;
-  contextReview = false;
+  ensureStudyDay();
+  repeatRound = null;
   extraRound = null;
   quizMode = modeName;
   document.querySelectorAll(".mode-button").forEach((mode) => {
     mode.classList.toggle("active", mode.dataset.mode === modeName);
   });
   const collection = getActiveCollection();
+  if (collection && QUIZ_MODES.includes(modeName) && getModeProgress(modeName) >= getLessonTarget()) {
+    beginRepeatRound(collection);
+  }
   if (collection && activeTab === "quiz") renderQuiz(collection);
 }
 
@@ -2371,14 +2549,13 @@ els.wordForm.addEventListener("submit", (event) => {
     return;
   }
 
-  const image = generateWordImage(en, ru);
 
   const newWord = {
     id: crypto.randomUUID(),
     en,
     ru,
     example: els.wordExample.value.trim(),
-    image,
+    image: "",
     score: 0,
     dueAt: Date.now()
   };
@@ -2402,7 +2579,9 @@ els.wordForm.addEventListener("submit", (event) => {
 });
 
 els.wordEnglish.addEventListener("input", () => {
-  autoTranslationActive = true;
+  if (autoTranslationActive) els.wordRussian.value = "";
+  if (!els.wordEnglish.value.trim()) autoTranslationActive = true;
+  lastTranslationQuery = "";
   requestTranslationsForCurrentWord();
 });
 
@@ -2460,6 +2639,7 @@ document.querySelectorAll(".filter-button").forEach((button) => {
     wordFilter = button.dataset.filter;
     document.querySelectorAll(".filter-button").forEach((filter) => {
       filter.classList.toggle("active", filter === button);
+      filter.setAttribute("aria-pressed", String(filter === button));
     });
     const collection = getActiveCollection();
     if (activeTab !== "words") setActiveTab("words");
@@ -2482,7 +2662,7 @@ document.querySelectorAll(".tab").forEach((button) => {
   });
 });
 
-document.querySelectorAll(".mode-button").forEach((button) => {
+document.querySelectorAll(".mode-button[data-mode]").forEach((button) => {
   button.addEventListener("click", () => {
     setQuizMode(button.dataset.mode);
   });
@@ -2502,24 +2682,36 @@ els.nextCard.addEventListener("click", () => {
 
 document.querySelector("#addWordToggle").addEventListener("click", () => toggleWordPanel());
 document.querySelector("#closeAddWord").addEventListener("click", () => toggleWordPanel(false));
+const library = document.querySelector("#libraryContent");
 document.querySelector("#libraryToggle").addEventListener("click", () => {
-  const open = document.querySelector(".sidebar").classList.toggle("library-open");
-  document.querySelector("#libraryToggle").setAttribute("aria-expanded", String(open));
+  library.showModal();
+  document.querySelector("#libraryToggle").setAttribute("aria-expanded", "true");
 });
+library.addEventListener("close", () => document.querySelector("#libraryToggle").setAttribute("aria-expanded", "false"));
+document.querySelector("#createFirst").onclick = () => {
+  document.querySelector("#libraryToggle").click();
+  els.collectionName.focus();
+};
+document.querySelector(".brand").onclick = event => {
+  event.preventDefault();
+  setActiveTab("today");
+};
+document.querySelector("#openSyncDialog").insertAdjacentHTML("afterbegin", uiIcon("cloud"));
 document.querySelector('#openSyncDialog').addEventListener('click', () => document.querySelector('#syncDialog').showModal());
 document.querySelector("#addWordPanel").addEventListener("keydown", (event) => {
   if (event.key === "Escape") toggleWordPanel(false);
 });
-const todayDate = document.querySelector("#todayDate");
-todayDate.textContent = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", weekday: "long" }).format(new Date());
-todayDate.dateTime = getTodayKey();
-
 document.querySelector("#focusSearch").innerHTML = uiIcon("search");
 document.querySelector("#focusSearch").addEventListener("click", () => {
   setActiveTab("words");
   els.wordSearch.focus();
 });
-document.querySelector(".summary-book").innerHTML = uiIcon("book");
+document.addEventListener("keydown", event => {
+  if (event.key !== "/" || event.ctrlKey || event.altKey || event.metaKey ||
+      event.target.matches("input,textarea,select,[contenteditable]") || document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  document.querySelector("#focusSearch").click();
+});
 document.querySelector(".search-box").insertAdjacentHTML("afterbegin", uiIcon("search"));
 els.wordEnglish.parentElement.insertAdjacentHTML("afterbegin", '<span class="field-symbol" aria-hidden="true">A</span>');
 els.wordRussian.parentElement.insertAdjacentHTML("afterbegin", `<span class="field-symbol" aria-hidden="true">${uiIcon("spark")}</span>`);
@@ -2527,27 +2719,38 @@ els.wordExample.parentElement.insertAdjacentHTML("afterbegin", `<span class="fie
 document.querySelector("#exportButton").insertAdjacentHTML("afterbegin", uiIcon("upload"));
 document.querySelector("#importButton").insertAdjacentHTML("afterbegin", uiIcon("download"));
 document.querySelector("#syncCloudButton").insertAdjacentHTML("afterbegin", uiIcon("cloud"));
-document.querySelector(".stat-total").insertAdjacentHTML("afterbegin", uiIcon("book"));
-document.querySelector(".stat-known").insertAdjacentHTML("afterbegin", uiIcon("graduate"));
-document.querySelector(".stat-due").insertAdjacentHTML("afterbegin", uiIcon("refresh"));
 const tabIcons = { today: "calendar", words: "book", cards: "cards", quiz: "chart" };
 document.querySelectorAll(".tab").forEach((tab) => tab.insertAdjacentHTML("afterbegin", uiIcon(tabIcons[tab.dataset.tab])));
 
 render();
 renderGeneratedPreview();
 registerPwa();
+if (location.hash === "#add") {
+  if (getActiveCollection() && !mixMode) toggleWordPanel(true);
+  else document.querySelector("#libraryToggle").click();
+}
 initCloud();
 window.setInterval(renderSyncStatus, 30000);
 
-window.addEventListener("online", () => syncNow());
+window.addEventListener("online", () => {
+  // A request started before going offline may still be unwinding.
+  if (syncEngine?.running) resumeAfterReconnect = true;
+  else syncNow();
+});
 window.addEventListener("offline", () => {
-  if (cloudConfig.enabled) { cloudConfig.status = "offline"; renderSyncStatus(); }
+  if (cloudConfig.enabled && !syncEngine?.conflict) { cloudConfig.status = "offline"; renderSyncStatus(); }
 });
 function syncWhenIdle() {
-  if (document.visibilityState === "visible" && activeTab !== "quiz" && !els.wordEnglish.value && !els.wordRussian.value && !els.wordExample.value && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) syncNow();
+  if (document.visibilityState === "visible" && canRefreshDictionary()) syncNow();
 }
+document.addEventListener("bookwords:viewchange", () => {
+  if (cloudConfig.status === "deferred") syncWhenIdle();
+});
 document.addEventListener("visibilitychange", syncWhenIdle);
 window.setInterval(syncWhenIdle, 20000);
+document.addEventListener("visibilitychange", refreshStudyDay);
+document.addEventListener("bookwords:viewchange", refreshStudyDay);
+window.setInterval(refreshStudyDay, 60000);
 document.querySelector("#copyCloudCode").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(cloudConfig.syncKey); document.querySelector("#syncNotice").textContent = "Код скопирован. Вставь его в BookWords на другом устройстве."; }
   catch { els.cloudEmail.type = "text"; els.cloudEmail.select(); document.querySelector("#syncNotice").textContent = "Выделен код — скопируй его вручную."; }

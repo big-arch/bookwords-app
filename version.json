@@ -1,9 +1,7 @@
 {
-  "version": "2026-11-27-v30",
+  "version": "2026-12-12-v31",
   "features": [
     "device-sync-key",
-    "sidebar-sync-button",
-    "pastel-study-cards",
     "force-fresh-pwa-update",
     "google-translate-primary",
     "duplicate-word-warning",
@@ -11,20 +9,23 @@
     "manual-next-after-answer",
     "visible-correct-answer",
     "enter-checks-typed-answer",
-    "warm-library-design",
     "daily-practice-dashboard",
     "collapsible-mobile-library",
     "accessible-tabs-and-card-reveal",
     "cambridge-dictionary-link",
-    "night-landscape-theme",
     "interactive-background-and-glow",
     "motion-pause-and-reduced-motion",
-    "circular-daily-progress",
     "animated-answer-feedback",
     "revision-checked-device-sync",
     "book-context-lessons",
     "library-covers",
     "sync-dialog",
-    "mistake-and-letter-lessons"
+    "mistake-and-letter-lessons",
+    "three-js-word-globe",
+    "offline-illustrations",
+    "adaptive-daily-plan",
+    "lesson-results",
+    "matching-pairs",
+    "durable-sync-conflicts"
   ]
 }

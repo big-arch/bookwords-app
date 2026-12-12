@@ -3,45 +3,55 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#061827" />
+    <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-11-27-v30" />
+    <meta name="app-version" content="2026-12-12-v31" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
     <title>BookWords</title>
-    <link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="14" fill="%230c7c79"/%3E%3Cpath d="M12 18c8-4 15-2 20 4 5-6 12-8 20-4v31c-8-4-15-2-20 3-5-5-12-7-20-3V18z" fill="%23fff"/%3E%3Cpath d="M18 24c5-3 10-1 14 4 4-5 9-7 14-4M18 32c5-3 10-1 14 4 4-5 9-7 14-4M18 40c5-3 10-1 14 4 4-5 9-7 14-4" fill="none" stroke="%230c7c79" stroke-width="4" stroke-linecap="round"/%3E%3Cpath d="M32 22v30" stroke="%230c7c79" stroke-width="3" stroke-linecap="round"/%3E%3C/svg%3E' />
     <link rel="icon" type="image/svg+xml" href="icons/bookwords-icon.svg" />
     <link rel="apple-touch-icon" href="icons/bookwords-icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=night-v30" />
-    <link rel="stylesheet" href="theme-night.css?v=night-v30" />
+    <link rel="stylesheet" href="styles.css?v=orbit-v31" />
+    <link rel="stylesheet" href="theme-night.css?v=orbit-v31" />
+    <link rel="stylesheet" href="pairs.css?v=orbit-v31" />
   </head>
   <body>
-    <div class="ambient-scene" aria-hidden="true"><div class="landscape-layer"></div><div class="aurora aurora-one"></div><div class="aurora aurora-two"></div><canvas id="ambientStars"></canvas><div class="pointer-halo"></div></div>
     <a class="skip-link" href="#main">К содержимому</a>
     <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" role="img">
-              <path class="book-cover" d="M10 17c8-4 16-2 22 5 6-7 14-9 22-5v34c-9-4-16-2-22 4-6-6-13-8-22-4V17z" />
-              <path class="brain-line" d="M18 24c5-4 10-2 14 4 4-6 9-8 14-4" />
-              <path class="brain-line" d="M17 32c6-3 11-1 15 5 4-6 9-8 15-5" />
-              <path class="brain-line" d="M18 41c5-3 10-1 14 4 4-5 9-7 14-4" />
-              <path class="book-fold" d="M32 22v31" />
-            </svg>
+      <header class="page-meta">
+        <h1><a class="brand" href="#today"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="#ffb844" d="M2 11q8-1 19 7v21Q12 33 2 33zm40 0q-8-1-19 7v21q9-6 19-6z"/><path fill="#ffdf7a" d="M6 5q9 2 15 10v21Q15 29 6 27zm32 0Q29 7 23 15v21q6-7 15-9z"/><path fill="#fff2b6" d="M13 2q6 3 8 10v20q-3-6-8-10zm18 0q-6 3-8 10v20q3-6 8-10z"/></svg>BookWords</a></h1>
+        <div class="tabs" role="tablist" aria-label="Разделы книги">
+            <button id="todayTab" class="tab active" data-tab="today" role="tab" aria-selected="true" aria-controls="todayView" type="button">Сегодня</button>
+            <button id="wordsTab" class="tab" data-tab="words" role="tab" aria-selected="false" aria-controls="wordsView" tabindex="-1" type="button">Слова <span id="wordCountBadge" class="count-badge">0</span></button>
+            <button id="cardsTab" class="tab" data-tab="cards" role="tab" aria-selected="false" aria-controls="cardsView" tabindex="-1" type="button">Карточки</button>
+            <button id="quizTab" class="tab" data-tab="quiz" role="tab" aria-selected="false" aria-controls="quizView" tabindex="-1" type="button">Уроки</button>
           </div>
-          <div>
-            <h1>BookWords</h1>
-            <p>Слова из книг</p>
+        <div class="ambient-tools">
+          <button id="focusSearch" class="icon-button" type="button" aria-label="Поиск в словаре" title="Поиск в словаре ( / )" aria-keyshortcuts="/"></button>
+          <button id="openSyncDialog" type="button" class="ghost-button" aria-haspopup="dialog" aria-label="Синхронизация"><span>Синхронизация</span></button>
+          <button id="motionToggle" class="icon-button" type="button" aria-pressed="true" title="Анимации"><span id="motionLabel" class="sr-only">Анимации</span></button>
+        </div>
+      </header>
+      <main id="main" class="main">
+        <div class="topbar">
+          <button id="libraryToggle" class="library-toggle" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="libraryContent">
+            <span id="bookArt" class="collection-cover" aria-hidden="true"></span>
+            <span class="book-label"><strong id="activeTitle"></strong><span class="book-summary">Библиотека · <span id="collectionSummary"></span></span></span>
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+          </button>
+          <div class="goal-card"><div><span>План на сегодня</span><strong id="dailyProgress"></strong></div>
+            <div class="goal-track" role="progressbar" aria-label="Дневная цель" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><span id="dailyProgressBar"></span></div>
+          </div>
+          <div class="header-actions">
+            <button id="addWordToggle" class="ghost-button" type="button" aria-expanded="false" aria-controls="addWordPanel"><span aria-hidden="true">＋</span> Добавить слово</button>
           </div>
         </div>
-
-        <button id="libraryToggle" class="library-toggle ghost-button" type="button" aria-expanded="false" aria-controls="libraryContent">Моя библиотека <span aria-hidden="true">⌄</span></button>
-        <div id="libraryContent" class="library-content">
-        <div class="sidebar-heading"><span>МОЯ БИБЛИОТЕКА</span><span id="collectionCount">0</span></div>
-        <nav id="collectionList" class="collection-list" aria-label="Список книг"></nav>
+        <dialog id="libraryContent" class="sidebar" aria-labelledby="libraryTitle">
+          <header><h2 id="libraryTitle">Библиотека <span id="collectionCount"></span></h2>
+            <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть библиотеку">×</button></form></header>
+          <nav id="collectionList" class="collection-list" aria-label="Список книг"></nav>
 
         <form id="collectionForm" class="new-collection">
           <label for="collectionName">Новая книга</label>
@@ -50,49 +60,15 @@
             <button type="submit" title="Добавить книгу" aria-label="Добавить книгу">+</button>
           </div>
         </form>
-        </div>
-        <div class="sidebar-footer">Читай. Замечай. Запоминай.<span>BookWords / 30</span></div>
-      </aside>
-
-      <main id="main" class="main">
-        <div class="page-meta"><time id="todayDate"></time><div class="ambient-tools"><button id="openSyncDialog" type="button" class="ghost-button" aria-haspopup="dialog">Синхронизация</button><button id="motionToggle" class="ambient-toggle" type="button" aria-pressed="true" title="Включить или остановить анимацию фона"><span class="motion-indicator" aria-hidden="true"></span><span id="motionLabel">Живой фон</span></button><button id="focusSearch" class="ambient-tool" type="button" aria-label="Поиск в словаре"></button></div></div>
-        <section class="topbar">
-          <div>
-            <p class="eyebrow">Личный словарь</p>
-            <div class="title-line">
-              <h2 id="activeTitle">Выберите книгу</h2>
-              <div id="starBank" class="star-bank" aria-label="Звезды за занятия"></div>
-            </div>
-            <p class="book-summary"><span class="summary-book" aria-hidden="true"></span><span id="collectionSummary">Слова из твоих историй</span><span class="summary-dot" aria-hidden="true">·</span><span>Твой ритм. Твои открытия.</span></p>
-          </div>
-          <div class="header-actions">
-          <button id="addWordToggle" class="primary-button" type="button" aria-expanded="true" aria-controls="addWordPanel"><span aria-hidden="true">+</span> Добавить слово</button></div>
-          <div class="stats">
-            <div class="stat-card stat-total">
-              <strong id="totalWords">0</strong>
-              <span>всего слов</span>
-            </div>
-            <div class="stat-card stat-known">
-              <strong id="knownWords">0</strong>
-              <span>знаю</span>
-            </div>
-            <div class="stat-card stat-due">
-              <strong id="dueWords">0</strong>
-              <span>к повтору</span>
-            </div>
-          </div>
-        </section>
-
+        </dialog>
         <section id="emptyState" class="empty-state">
-          <div class="empty-visual">
-            <span aria-hidden="true">Aa</span>
-          </div>
           <h2>Создай первую книгу</h2>
-          <p>Добавляй слова по мере чтения, а приложение будет превращать их в карточки и тренировки.</p>
+          <p>Добавляй слова по мере чтения и тренируй их в коротких уроках.</p>
+          <button class="primary-button" id="createFirst">Открыть библиотеку</button>
         </section>
 
         <section id="workspace" class="workspace hidden">
-          <div id="addWordPanel" class="panel add-panel">
+          <div id="addWordPanel" class="panel add-panel hidden">
             <div class="panel-heading"><div><h3><span class="add-title-icon" aria-hidden="true">+</span>Добавить слово</h3></div><button id="closeAddWord" class="icon-button" type="button" aria-label="Закрыть добавление слова">×</button></div>
             <form id="wordForm" class="word-form">
               <label class="form-field">Английское слово<input id="wordEnglish" type="text" placeholder="Английское слово" lang="en" autocomplete="off" required /></label>
@@ -106,10 +82,26 @@
             </form>
           </div>
 
-          <div class="study-strip">
+          <section id="todayView" class="view active" role="tabpanel" aria-labelledby="todayTab">
+            <div id="todayDashboard" class="today-dashboard"></div>
+            <div id="orbit" class="orbit">
+              <div class="orbit-stage">
+                <canvas id="globe" tabindex="0" role="button" aria-label="Шар со словами. Стрелки выбирают слово, Enter открывает карточку" title="Вращай шар и нажимай на картинки, чтобы открыть слова"></canvas>
+              </div>
+              <div class="orbit-tools">
+                <button type="button" id="orbitPause" aria-label="Остановить вращение"></button>
+                <button type="button" id="shuffle" title="Выбрать случайное слово"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>Случайное слово</button>
+                <button id="expandOrbit" type="button" aria-label="На весь экран" title="На весь экран"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+              </div>
+              <output id="orbitCaption" class="orbit-caption"></output>
+            </div>
+            <div class="learning-note">Одна звезда за каждый день подряд с выполненным планом.<div id="starBank" class="star-bank"></div></div>
+          </section>
+          <section id="wordsView" class="view" role="tabpanel" aria-labelledby="wordsTab" hidden>
+            <div class="study-strip">
             <label class="search-box">
               <span class="sr-only">Поиск по словарю</span>
-              <input id="wordSearch" type="search" placeholder="Найти слово, перевод или пример…" autocomplete="off" />
+              <input id="wordSearch" type="search" placeholder="Слово, перевод или пример" autocomplete="off" />
             </label>
             <div class="filter-group" aria-label="Фильтр слов">
               <button class="filter-button active" data-filter="all" type="button">Все</button>
@@ -117,28 +109,12 @@
               <button class="filter-button" data-filter="new" type="button">Новые</button>
               <button class="filter-button" data-filter="known" type="button">Знаю</button>
             </div>
-        <div class="goal-card">
-          <div><span>Занятие на сегодня</span><strong id="dailyProgress">0 / 40</strong></div>
-          <div class="goal-track" role="progressbar" aria-label="Дневная цель" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><span id="dailyProgressBar"></span></div>
-          <small>10 слов · 4 упражнения · 1 звезда</small>
         </div>
-</div>
-
-          <div class="tabs" role="tablist" aria-label="Разделы книги">
-            <button id="todayTab" class="tab active" data-tab="today" role="tab" aria-selected="true" aria-controls="todayView" type="button">Сегодня</button>
-            <button id="wordsTab" class="tab" data-tab="words" role="tab" aria-selected="false" aria-controls="wordsView" tabindex="-1" type="button">Слова <span id="wordCountBadge" class="count-badge">0</span></button>
-            <button id="cardsTab" class="tab" data-tab="cards" role="tab" aria-selected="false" aria-controls="cardsView" tabindex="-1" type="button">Карточки</button>
-            <button id="quizTab" class="tab" data-tab="quiz" role="tab" aria-selected="false" aria-controls="quizView" tabindex="-1" type="button">Тесты</button>
-          </div>
-
-          <section id="todayView" class="view active" role="tabpanel" aria-labelledby="todayTab"><div id="todayDashboard" class="today-dashboard"></div></section>
-          <section id="wordsView" class="view" role="tabpanel" aria-labelledby="wordsTab" hidden>
-          <div class="section-heading"><div><p class="eyebrow">ТВОИ НАХОДКИ</p><h3>Слова, которые остаются</h3></div><span>Сначала слова к повторению</span></div>
             <div id="wordList" class="word-list"></div>
           </section>
 
           <section id="cardsView" class="view" role="tabpanel" aria-labelledby="cardsTab" hidden>
-            <div class="section-heading"><div><p class="eyebrow">ВСПОМНИ ПЕРЕД ТЕМ, КАК ОТКРЫТЬ</p><h3>Одно слово за раз</h3></div><span id="cardPosition"></span></div>
+            <div class="section-heading"><div><p class="eyebrow">Карточки</p><h3>Одно слово за раз</h3></div><span id="cardPosition"></span></div>
             <div class="flashcard-wrap">
               <button id="prevCard" class="icon-button" type="button" title="Предыдущее слово" aria-label="Предыдущее слово">‹</button>
               <article id="flashcard" class="flashcard"></article>
@@ -147,7 +123,7 @@
           </section>
 
           <section id="quizView" class="view" role="tabpanel" aria-labelledby="quizTab" hidden>
-            <div class="section-heading"><div><p class="eyebrow">ПРАКТИКА ДЕЛАЕТ СЛОВА ТВОИМИ</p><h3>Твоя тренировка</h3></div><span>Enter: проверить, затем продолжить</span></div>
+            <div class="section-heading"><div><p class="eyebrow">Уроки</p><h3>Твоя тренировка</h3></div><span>Enter — проверить или продолжить</span></div>
             <div class="quiz-layout">
               <div class="quiz-controls">
                 <button class="mode-button" type="button" data-mode="repair"><span>Работа над ошибками</span><small>Вспомни перевод</small></button>
@@ -172,6 +148,9 @@
                   <span>На слух</span>
                   <small data-mode-progress="listen">0 / 10</small>
                 </button>
+                <button class="mode-button" type="button" data-open-pairs aria-haspopup="dialog">
+                  <span>Найди пары</span><small>Слова и переводы</small>
+                </button>
               </div>
               <article id="quizCard" class="quiz-card"></article>
             </div>
@@ -180,7 +159,20 @@
       </main>
     </div>
 
-<dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncTitle"><header><h2 id="syncTitle">Синхронизация</h2><form method="dialog"><button type="submit" class="ghost-button" autofocus>Закрыть</button></form></header>        <div id="syncStatus" class="sync-status" title="Облачная синхронизация готова к подключению.">Облако: подготовлено</div>        <div class="data-actions sidebar-actions">
+    <dialog id="editWord" aria-labelledby="editTitle">
+      <header><h2 id="editTitle">Изменить слово</h2>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть">×</button></form>
+      </header>
+      <form id="editForm" class="context-editor">
+        <label>Английское слово<input name="en" lang="en" required autocomplete="off"></label>
+        <label>Перевод<input name="ru" required autocomplete="off"></label>
+        <label>Пример из книги<textarea name="example" rows="3" lang="en"></textarea></label>
+        <p role="alert" class="feedback bad" hidden></p>
+        <button class="primary-button" type="submit">Сохранить</button>
+      </form>
+    </dialog>
+    <dialog id="gallery" aria-label="Шар со словами"></dialog>
+    <dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncTitle"><header><h2 id="syncTitle">Синхронизация</h2><form method="dialog"><button type="submit" class="ghost-button" autofocus>Закрыть</button></form></header>        <div id="syncStatus" class="sync-status" title="Облачная синхронизация готова к подключению.">Облако: подготовлено</div>        <div class="data-actions sidebar-actions">
           <button id="installButton" class="ghost-button install-button hidden" type="button">Установить</button>
           <button id="exportButton" class="ghost-button" type="button">Экспорт</button>
           <button id="importButton" class="ghost-button" type="button">Импорт</button>
@@ -238,18 +230,21 @@
         </div>
         <div class="word-actions">
           <button class="speak" type="button" title="Произнести" aria-label="Произнести слово">♪</button>
-          <button class="bump" type="button" title="Отметить как знаю" aria-label="Отметить как знаю">✓</button>
+          <button class="edit" type="button" title="Изменить слово" aria-label="Изменить слово"></button>
+          <button class="bump" type="button" title="Повторять реже" aria-label="Повторять реже">✓</button>
           <button class="forget" type="button" title="Повторять чаще" aria-label="Повторять чаще">↺</button>
           <button class="delete" type="button" title="Удалить" aria-label="Удалить слово">×</button>
         </div>
       </article>
     </template>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-    <script src="book-covers.js?v=night-v30"></script>
-    <script src="context-lesson.js?v=night-v30"></script>
-    <script src="sync-engine.js?v=night-v30"></script>
-    <script src="script.js?v=night-v30"></script>
-    <script src="ambience.js?v=night-v30"></script>
+    <script src="vendor/supabase.js?v=orbit-v31"></script>
+    <script src="book-covers.js?v=orbit-v31"></script>
+    <script src="context-lesson.js?v=orbit-v31"></script>
+    <script src="sync-engine.js?v=orbit-v31"></script>
+    <script src="script.js?v=orbit-v31"></script>
+    <script src="pairs.js?v=orbit-v31"></script>
+    <script src="vendor/three.min.js?v=orbit-v31"></script>
+    <script src="ambience.js?v=orbit-v31"></script>
   </body>
 </html>

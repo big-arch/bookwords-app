@@ -22,3 +22,80 @@ test('unknown base with local edits requests explicit choice',async()=>{const x=
 test('concurrent runs are serialized',async()=>{const x=setup();let release; x.hook(()=>new Promise(r=>release=r));const first=x.engine.run();assert.equal(await x.engine.run(),false);x.hook(null);release();await first;assert.equal(x.get().rev,1)});
 
 test('JSON key ordering from PostgreSQL is irrelevant',()=>{assert.ok(Sync.equal({state:{collections:[],name:'a'},dailyGoal:{a:1,b:2}}, {dailyGoal:{b:2,a:1},state:{name:'a',collections:[]}}))});
+
+test('a failed attempt to resolve a conflict keeps both choices available', async () => {
+  const device = setup({remoteRevision: 1});
+  await device.engine.run();
+  device.hook(() => { throw Error('offline'); });
+  await device.engine.run('cloud');
+  assert.equal(device.get().status, 'conflict');
+  assert.equal(device.get().queue, 'edit1');
+  device.hook(null);
+  await device.engine.run('cloud');
+  assert.equal(device.get().status, 'synced');
+  assert.equal(device.get().local.state.collections[0].id, 'remote');
+});
+
+test('a local edit made while reviewing a conflict keeps the decision visible', async () => {
+  const device = setup({remoteRevision: 1});
+  await device.engine.run();
+  device.hook(() => device.edit());
+  await device.engine.run('cloud');
+  assert.equal(device.get().status, 'conflict');
+  assert.equal(device.get().queue, 'edit2');
+  assert.equal(device.get().local.state.collections[0].id, 'new');
+});
+
+test('a lesson started while fetching delays a remote replacement until idle', async () => {
+  const device = setup({dirty: false, remoteRevision: 1});
+  let studying = false;
+  device.engine.canApply = () => !studying;
+  device.hook(() => { studying = true; });
+  assert.equal(await device.engine.run(), false);
+  assert.equal(device.get().status, 'deferred');
+  assert.equal(device.get().rev, 0);
+  assert.equal(device.backups.length, 0);
+  assert.equal(device.get().local.state.collections[0].id, 'local');
+  device.hook(null);
+  studying = false;
+  await device.engine.run();
+  assert.equal(device.get().local.state.collections[0].id, 'remote');
+  assert.equal(device.get().rev, 1);
+});
+
+test('changes to preview cache alone cause no conflict or duplicate write after reconnect', async () => {
+  const device = setup({remoteRevision: 1});
+  device.engine.snapshot = () => ({...snapshot('remote'), imageCache:{demo:'preview'}});
+  await device.engine.run();
+  await device.engine.run();
+  assert.equal(device.get().status, 'synced');
+  assert.equal(device.backups.length, 0);
+  assert.equal(device.get().queue, null);
+  assert.equal(device.get().rev, 1);
+});
+
+test('a parallel upload of the same queue is already saved', async () => {
+  const device = setup();
+  const rpc = device.engine.rpc;
+  device.engine.rpc = async (rev, data) => {
+    if (data) await rpc(rev, data);
+    return rpc(rev, data);
+  };
+  assert.equal(await device.engine.run(), true);
+  assert.equal(device.get().rev, 1);
+  assert.equal(device.get().queue, null);
+  assert.equal(device.get().status, 'synced');
+});
+
+test('a different write between read and upload still needs a choice', async () => {
+  const device = setup();
+  const rpc = device.engine.rpc;
+  device.engine.rpc = async (rev, data) => {
+    if (data) await rpc(rev, snapshot('other'));
+    return rpc(rev, data);
+  };
+  assert.equal(await device.engine.run(), false);
+  assert.equal(device.get().rev, 0);
+  assert.equal(device.get().queue, 'edit1');
+  assert.equal(device.get().status, 'conflict');
+});
