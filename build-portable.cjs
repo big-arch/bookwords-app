@@ -3,7 +3,7 @@ const path = require("node:path");
 
 const read = file => fs.readFileSync(path.join(__dirname, file), "utf8");
 function dataUrl(file) {
-  const type = { webp:"image/webp", jpg:"image/jpeg", svg:"image/svg+xml", woff2:"font/woff2" }[path.extname(file).slice(1)];
+  const type = { webp:"image/webp", jpg:"image/jpeg", svg:"image/svg+xml", woff2:"font/woff2", js:"text/javascript" }[path.extname(file).slice(1)];
   if (!type) throw Error("Unsupported portable asset " + file);
   return "data:" + type + ";base64," + fs.readFileSync(path.join(__dirname, file)).toString("base64");
 }
@@ -20,6 +20,7 @@ function inlineScript(file) {
   return "<script>\n" + js.replace(/<\/script/gi, "<\\/script") + "\n</script>";
 }
 const html = read("index.html")
+  .replace(/data-engine-src="([^"?]+)\?[^"]+"/, (_,file) => 'data-engine-src="' + dataUrl(file) + '"')
   .replace(/<link rel="manifest".*\/>/, "")
   .replaceAll("icons/bookwords-icon.svg", dataUrl("icons/bookwords-icon.svg"))
   .replace(/<link rel="stylesheet" href="([^"?]+)\?[^"]+" \/>/g, (_, file) => "<style>\n" + css(file) + "\n</style>")

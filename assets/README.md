@@ -1,5 +1,7 @@
 # BookWords illustrations
 
+The Today illustration, `reading.webp`, was generated for BookWords on 12 December 2026 and encoded locally as WebP. The word and translation controls are live HTML laid over the illustration.
+
 Version 31 uses two local 4 × 4 sheets of original illustrations generated with image_gen on 12 December 2026 and encoded as WebP. The order of the 32 images in `atlas.webp` and `scenes.webp` matches `illustratedWords` in `script.js`. They supply both the illustrated flashcards and the gallery in `ambience.js`. Local SVG illustrations cover other entries. Onest is distributed under the licence in `Onest-OFL.txt`.
 
 ## Previous night forest background

@@ -1,4 +1,4 @@
-const CACHE_NAME = "bookwords-pwa-v32";
+const CACHE_NAME = "bookwords-pwa-v33";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./assets/onest-cyrillic.woff2",
   "./assets/atlas.webp",
   "./assets/scenes.webp",
+  "./assets/reading.webp",
   "./script.js",
   "./sync-engine.js",
   "./context-lesson.js",

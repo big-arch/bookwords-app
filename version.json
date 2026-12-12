@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-12-v32",
+  "version": "2026-12-12-v33",
   "features": [
     "device-sync-key",
     "force-fresh-pwa-update",
@@ -21,7 +21,8 @@
     "library-covers",
     "sync-dialog",
     "mistake-and-letter-lessons",
-    "three-js-word-globe",
+    "optional-three-js-cards-gallery",
+    "book-word-preview",
     "offline-illustrations",
     "adaptive-daily-plan",
     "lesson-results",

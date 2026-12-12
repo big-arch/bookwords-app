@@ -1,11 +1,29 @@
-/* Today and interactive globe */
-#todayView{position:relative;--hero:clamp(410px,35vw,560px)}
-.today-hero {min-height:var(--hero);display:flex;align-items:center;position:relative}
-.hero-copy {position:relative;z-index:1;padding:14px 0 32px 2.6%;max-width:46%}
+/* Today */
+.today-hero {
+  --pad:clamp(24px,3.2vw,56px);
+  display:grid;grid-template-columns:43% minmax(0,1fr);align-items:center;
+  position:relative;isolation:isolate;overflow:hidden;
+  min-height:clamp(400px,33vw,515px);border:1px solid #ffffff19;border-radius:28px;
+  padding:var(--pad);background:#0b1016;
+}
+.book-scene {
+  position:absolute;inset:0 0 0 24%;z-index:-1;
+  background:url("assets/reading.webp") right center/100% 100% no-repeat;
+  mask-image:linear-gradient(to right,transparent,#000 30%);
+}
+.book-scene::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse 21% 26% at 62% 68%,#ffc36936,transparent),
+    radial-gradient(ellipse 10% 13% at 80% 44%,#ffbd5729,transparent);
+  animation:lamplight 5s ease-in-out infinite alternate;
+}
+@keyframes lamplight {from{opacity:.1}to{opacity:.95}}
+.hero-copy {min-width:0}
 .eyebrow {display:flex;gap:9px;align-items:center;color:var(--sub);font-size:14px;font-weight:480;margin-bottom:17px}
 .eyebrow .ui-icon {color:var(--accent);width:17px}
 .eyebrow time:first-letter{text-transform:uppercase}
-.hero-copy h2 {font-size:clamp(72px,7.2vw,116px);font-weight:530;letter-spacing:-.06em;line-height:.94}
+.hero-copy h2 {font-size:clamp(64px,6.1vw,98px);font-weight:530;letter-spacing:-.06em;line-height:.94}
+.hero-copy h2:has(+ .daily-brief + .hero-continue){font-size:clamp(43px,4vw,68px)}
 .hero-copy h2 em {display:block;color:var(--accent);letter-spacing:-.046em;font:italic 1.12em/.94 Georgia,"Times New Roman",serif;padding:0 .14em .07em 0}
 .daily-brief{color:#d0cfd3;font-size:clamp(16px,1.32vw,20px);letter-spacing:-.025em;margin-top:18px;max-width:365px}
 .plan-bar,.lesson-progress,.progress-stack{display:flex;align-items:center;gap:12px}
@@ -15,7 +33,32 @@
 .hero-continue{gap:23px;margin-top:28px;font-size:17px;min-height:57px;padding:14px 26px;letter-spacing:-.025em}
 .hero-continue .ui-icon {width:23px;height:23px;transition:transform .25s}
 .hero-continue:hover .ui-icon {transform:translateX(5px)}
-.orbit {position:absolute;right:0;top:-18px;width:58%;height:calc(var(--hero) + 28px);display:grid;justify-items:center;isolation:isolate}
+.reading-preview {
+  width:fit-content;max-width:100%;min-width:min(405px,100%);align-self:end;justify-self:end;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:13px 15px 13px 20px;margin-bottom:calc(17px - var(--pad) * .65);
+  border:1px solid #ffe8c53d;border-radius:21px;
+  background:linear-gradient(120deg,#16181ae6,#191616da);
+  box-shadow:0 8px 24px #05050530;backdrop-filter:blur(17px);
+}
+.reading-word{display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}
+.reading-source {font-size:12px;font-weight:500;line-height:1.3;color:#d2c9b8}
+.reading-word strong {font-size:clamp(21px,1.65vw,27px);font-weight:550;letter-spacing:-.02em}
+#readingAnswer {font-size:16px;color:var(--accent);animation:rise .26s var(--smooth)}
+.reading-actions,.card-navigation {display:flex;gap:8px;align-items:center}
+.reading-actions button {
+  display:grid;place-items:center;min-width:41px;height:41px;
+  background:#ffffff09;border:1px solid #ffffff29;border-radius:25px;
+}
+#readingReveal {min-width:98px;padding:0 14px;font-size:14px;color:var(--accent);border-color:#ffe4944d;background:#ffe49410}
+.reading-actions button:hover,#readingReveal:hover{background:#ffffff18;border-color:var(--accent)}
+.reading-actions button:focus-visible{outline-offset:2px}
+#cardPosition{color:var(--sub);font-size:14px}
+.card-navigation{gap:18px}
+#openGallery[aria-busy=true]{cursor:progress;opacity:.65}
+
+/* Optional gallery in Cards */
+.orbit {display:grid;justify-items:center;isolation:isolate}
 .orbit::before {content:"";position:absolute;inset:2% 2%;background:radial-gradient(ellipse closest-side,#60516d55,#312c4220 80%,transparent);z-index:-1}
 .orbit-stage{width:100%;height:100%;position:absolute;inset:-3% 0 0}
 #globe{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;border-radius:25%;user-select:none}
@@ -33,11 +76,7 @@
 #gallery .orbit-stage{inset:0 0 5%;height:95%}
 #gallery .orbit-tools{bottom:3%}
 #gallery #globe{touch-action:none}
-#gallery #expandOrbit svg{transform:rotate(180deg) scale(.75)}
-#gallery #expandOrbit::after {content:"×";font-size:24px}
-#gallery #expandOrbit svg{display:none}
-.without-orbit .hero-copy{max-width:100%}
-.without-orbit .hero-copy h2{font-size:clamp(54px,5vw,75px)}
+#gallery #expandOrbit{font-size:24px}
 .lesson-heading {margin:38px 0 18px}
 .lesson-heading span,.lesson-progress,.learning-note{font-size:14px;color:var(--sub)}
 .lesson-grid,.extra-practice,.today-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.2vw,20px)}
@@ -188,8 +227,14 @@
   .page-meta{min-height:84px;gap:6px}
   .brand{font-size:22px}
   .brand svg{width:30px}
-  .hero-copy{padding-left:0}
-  .hero-copy h2{font-size:clamp(59px,8vw,76px)}
+  .hero-copy h2{font-size:clamp(50px,6.5vw,66px)}
+  .today-hero {min-height:370px}
+  .book-scene{inset:0 0 auto 22%;height:auto;aspect-ratio:2;mask-image:linear-gradient(to right,transparent,#000 35%),linear-gradient(#000 74%,transparent);mask-composite:intersect}
+  .daily-brief,.plan-bar{width:90%}
+  .reading-preview{min-width:0;width:100%;padding:12px;gap:10px}
+  .reading-actions{gap:5px}
+  .reading-actions button{min-width:38px;height:38px}
+  #readingReveal{min-width:82px;padding:0 9px;font-size:13px}
   .lesson-grid,.extra-practice,.today-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .quiz-layout{grid-template-columns:1fr}
   .quiz-controls{display:grid;grid-template-columns:repeat(4,1fr)}
@@ -211,10 +256,19 @@
 }
 @media(max-width:700px) {
   .app-shell {padding:0 17px 50px}
-  #todayView {display:flex;flex-direction:column;--hero:auto}
-  #todayDashboard {display:contents}
-  .hero-copy {width:100%;max-width:none;text-align:center;display:grid;justify-items:center;padding:12px 0 0}
-  .hero-copy h2 {font-size:clamp(39px,9.9vw,61px);line-height:1;letter-spacing:-.058em}
+  .today-hero {display:flex;flex-direction:column;min-height:0;padding:22px 12px 12px;border-radius:22px}
+  .hero-copy {width:100%;text-align:center;display:grid;justify-items:center}
+  .hero-copy h2,.hero-copy h2:has(+ .daily-brief + .hero-continue) {font-size:clamp(33px,9.4vw,56px);line-height:1;letter-spacing:-.058em}
+  .book-scene {position:relative;inset:auto;align-self:flex-end;order:1;width:125%;margin:-4px -12px 0 0;
+    mask-image:linear-gradient(transparent,#000 15%,#000 82%,transparent)}
+  .reading-preview{order:2;align-self:stretch;margin:-10px 0 0;max-width:100%;min-width:0;padding:11px 12px;border-radius:16px;flex-wrap:wrap}
+  .reading-word{flex:1 1 98px}
+  .reading-word strong{font-size:20px}
+  .reading-actions{margin-left:auto}
+  .reading-source{font-size:11px}
+  .card-navigation{gap:8px;align-items:flex-end;flex-direction:column-reverse;flex-shrink:0}
+  #openGallery{padding:8px 10px;min-height:37px;font-size:12px;gap:5px}
+  #openGallery svg{width:16px}
   .hero-copy h2 em {display:inline;padding-right:.06em}
   .hero-copy h2 br{display:none}
   .hero-copy h2 em::before {content:" "}
@@ -222,13 +276,9 @@
   .daily-brief {margin-top:9px;font-size:15px}
   .plan-bar {max-width:252px;margin:7px auto 0}
   .hero-continue {min-height:47px;margin-top:15px;font-size:16px;padding-inline:23px;gap:18px}
-  #todayView>.orbit {position:relative;order:2;width:100%;height:clamp(275px,93vw,420px);top:0;margin-top:10px}
-  #todayView>.orbit .orbit-stage{height:97%;top:-1%}
-  #todayView>.orbit .orbit-tools {bottom:0}
   .orbit-tools{padding:4px;gap:2px}
   #shuffle{font-size:13px;padding:0 13px}
   .orbit-tools button{height:38px;width:38px}
-  #todayDashboard>:not(.today-hero),.learning-note {order:3}
   .lesson-heading {margin:27px 0 14px}
   .lesson-heading h3 {font-size:22px}
   .lesson-card,.extra-practice button {border-radius:18px;padding:15px}

@@ -1579,6 +1579,7 @@ function renderCollections() {
 
 function renderTopbar(collection) {
   const words = collection?.words || [];
+  document.querySelector("#openGallery").hidden = !words.length;
   document.querySelector("#focusSearch").disabled = !collection;
   document.querySelector(".tabs").hidden = !collection;
   document.querySelector(".main").classList.toggle("no-book", !collection);
@@ -1688,6 +1689,40 @@ function renderWords(collection) {
     });
 }
 
+// A short recall prompt, independent of the graded flashcards and lesson queue.
+function setupBookPreview(collection) {
+  const panel = els.todayDashboard.querySelector(".reading-preview");
+  if (!panel) return;
+  const { words } = collection;
+  let index = stableSeed(getTodayKey() + collection.id) % words.length;
+  const word = panel.querySelector("[lang=en]");
+  const source = panel.querySelector(".reading-source");
+  const answer = panel.querySelector("#readingAnswer");
+  const reveal = panel.querySelector("#readingReveal");
+  const play = panel.querySelector("#readingPlay");
+  const setAnswer = open => {
+    answer.hidden = !open;
+    reveal.setAttribute("aria-expanded", String(open));
+    reveal.textContent = open ? "Скрыть" : "Перевод";
+  };
+  function show() {
+    const current = words[index];
+    setAnswer(false);
+    source.textContent = collection.mixed ? current.collectionName : "Слово из книги";
+    word.textContent = current.en;
+    answer.textContent = current.ru;
+    play.setAttribute("aria-label", "Произнести " + current.en);
+  }
+  play.hidden = !("speechSynthesis" in window);
+  play.onclick = () => speak(words[index].en);
+  reveal.onclick = () => setAnswer(answer.hidden);
+  panel.querySelector("#readingNext").onclick = () => {
+    index = (index + 1) % words.length;
+    show();
+  };
+  show();
+}
+
 function renderToday(collection) {
   if (!collection) return;
   const words = collection.words || [];
@@ -1704,6 +1739,7 @@ function renderToday(collection) {
   ];
   els.todayDashboard.innerHTML = `
     <section class="today-hero">
+      <div class="book-scene" aria-hidden="true"></div>
       <div class="hero-copy">
         <p class="eyebrow">${uiIcon('calendar')} <time datetime="${getTodayKey()}">${new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", weekday: "long" }).format(new Date())}</time></p>
         <h2>${!target ? 'Добавь первое<br><em>слово</em>' : finished ? 'Цель дня<br><em>достигнута!</em>' : 'План на<br><em>сегодня</em>'}</h2>
@@ -1713,6 +1749,18 @@ function renderToday(collection) {
         </div><span>${completed} / ${total}</span></div>` : ''}
         <button class="primary-button hero-continue" ${target ? `data-start-mode="${nextMode}"` : 'data-add-first'} type="button" ${needsMix ? 'data-mix-books' : ''}>${!target ? 'Добавить слово' : needsMix ? 'Заниматься по всем книгам' : finished ? 'Повторить слова' : completed ? 'Продолжить урок' : 'Начать занятие'} ${uiIcon('arrow')}</button>
       </div>
+      ${words.length ? `<section class="reading-preview" aria-label="Слово из книги">
+        <div class="reading-word" aria-live="polite" aria-atomic="true">
+          <span class="reading-source"></span>
+          <strong lang="en"></strong>
+          <span id="readingAnswer" hidden></span>
+        </div>
+        <div class="reading-actions">
+          <button id="readingPlay" type="button" title="Произнести слово">${uiIcon("sound")}</button>
+          <button id="readingReveal" type="button" aria-expanded="false" aria-controls="readingAnswer">Перевод</button>
+          <button id="readingNext" type="button" aria-label="Следующее слово" title="Следующее слово" ${words.length === 1 ? "hidden" : ""}>${uiIcon("arrow")}</button>
+        </div>
+      </section>` : ''}
     </section>
     <div class="lesson-heading"><h3>Уроки дня</h3><span>${QUIZ_MODES.filter(mode => target && getModeProgress(mode, target) >= target).length} из 4</span></div>
     <section class="lesson-grid" aria-label="Прогресс по упражнениям">${QUIZ_MODES.map((mode) => renderLessonCard(mode, words, target)).join('')}</section>
@@ -1728,11 +1776,11 @@ function renderToday(collection) {
       ${metrics.map(([filter, label, value, icon]) => `<button class="metric-tile metric-${filter}" type="button" data-dashboard-filter="${filter}">${uiIcon(icon)}<span>${label}</span><strong>${value}</strong>${uiIcon('chevron')}</button>`).join('')}
     </section>
   `;
+  setupBookPreview(collection);
   els.todayDashboard.querySelector('[data-add-first]')?.addEventListener('click', () => {
     if (collection.mixed) document.querySelector("#libraryToggle").click();
     else toggleWordPanel(true);
   });
-  document.dispatchEvent(new Event('bookwords:collection'));
   els.todayDashboard.querySelectorAll('[data-start-mode]').forEach((button) => {
     button.addEventListener('click', () => {
       startLesson(button.dataset.startMode, button.hasAttribute('data-mix-books'));
@@ -2494,6 +2542,19 @@ function setQuizMode(modeName) {
     beginRepeatRound(collection);
   }
   if (collection && activeTab === "quiz") renderQuiz(collection);
+}
+
+// The optional gallery also works with Canvas 2D when the WebGL bundle is unavailable.
+let galleryEngine;
+function loadGalleryEngine() {
+  if (!galleryEngine) galleryEngine = new Promise(resolve => {
+    const loader = document.createElement("script");
+    loader.src = document.querySelector("#openGallery").dataset.engineSrc;
+    loader.onload = () => resolve();
+    loader.onerror = () => { galleryEngine = null; resolve(); };
+    document.head.append(loader);
+  });
+  return galleryEngine;
 }
 
 els.collectionForm.addEventListener("submit", (event) => {

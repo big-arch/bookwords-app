@@ -2,23 +2,21 @@
 // go into the canvas. A canvas-only projection uses the same layout without WebGL.
 (() => {
   const byId = id => document.getElementById(id);
-  const orbit = byId("orbit"), canvas = byId("globe"), stage = canvas.parentNode;
+  const opener = byId("openGallery"), canvas = byId("globe"), stage = canvas.parentNode;
   const gallery = byId("gallery"), caption = byId("orbitCaption");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const key = "bookwords.ambientMotion.v1";
   const TAU = Math.PI * 2;
   let enabled = localStorage.getItem(key) !== "off";
-  let paused = false, visible = true, words = [], chosen = 0;
+  let paused = false, words = [], chosen = 0;
   let width = 1, height = 1, ratio = 1, down, hover, frame, lastTime = 0;
   let rotation = -.06, tilt = .06, velocity = 0, selection = null;
   let renderer, scene, camera, ctx, group, ray, pointer;
-  let pictures = [], tiles = [], wordKey = "";
-  const sheets = [new Image(), new Image()];
+  let pictures = [], tiles = [], sheets = [];
   const mobile = matchMedia("(max-width: 700px)");
   const motion = () => enabled && !reduce.matches;
   const spin = () => motion() && !paused && !down && !hover && !selection;
-  const drawable = () => visible && !document.hidden && words.length &&
-    !byId("todayView").hidden && !document.querySelector("dialog[open]:not(#gallery)");
+  const drawable = () => gallery.open && !document.hidden && tiles.length;
   const pauseIcon = '<path d="M9 5v14m6-14v14" stroke-width="3"/>';
   const playIcon = '<path d="m7 4 12 8-12 8Z" fill="currentColor"/>';
   function settings() {
@@ -45,22 +43,43 @@
   };
   reduce.addEventListener("change", settings);
   byId("orbitPause").onclick = () => { paused = !paused; selection = null; settings(); };
-  function expand() {
-    if (gallery.open) return gallery.close();
-    gallery.append(orbit);
+  const sizeObserver = new ResizeObserver(resize);
+  opener.onclick = async () => {
+    if (gallery.open || opener.hidden || opener.hasAttribute("aria-busy")) return;
+    opener.setAttribute("aria-busy", "true");
+    try {
+      await window.loadGalleryEngine();
+    } finally {
+      opener.removeAttribute("aria-busy");
+    }
+    // The user can leave Cards or open a different dialog during the download.
+    if (!opener.getClientRects().length || document.querySelector("dialog[open]")) return;
+    words = getActiveCollection()?.words || [];
+    if (!words.length) return;
+    chosen = cardIndex;
+    opener.focus({preventScroll:true});
     gallery.showModal();
-    byId("expandOrbit").setAttribute("aria-label", "Свернуть");
-    byId("expandOrbit").title = "Свернуть";
     canvas.focus();
-    resize();
-  }
-  byId("expandOrbit").onclick = expand;
+    caption.textContent = "Загружаем иллюстрации…";
+    const pending = sheets = [new Image(), new Image()];
+    sheets[0].src = "assets/atlas.webp";
+    sheets[1].src = "assets/scenes.webp";
+    await Promise.allSettled(pending.map(image => image.decode()));
+    if (!gallery.open || pending !== sheets) return;
+    caption.textContent = "";
+    build();
+    sizeObserver.observe(stage);
+  };
+  byId("expandOrbit").onclick = () => gallery.close();
   gallery.onclose = () => {
-    byId("todayView").append(orbit);
-    byId("expandOrbit").setAttribute("aria-label","На весь экран");
-    byId("expandOrbit").title = "На весь экран";
-    if (!byId("todayView").hidden) byId("expandOrbit").focus({preventScroll:true});
-    resize();
+    sizeObserver.disconnect();
+    cancelAnimationFrame(frame);
+    frame = lastTime = velocity = 0;
+    down = hover = selection = null;
+    words = [];
+    sheets = [];
+    caption.textContent = "";
+    disposeScene();
   };
   function openWord(index) {
     if (!words.length) return;
@@ -133,7 +152,7 @@
     return picture;
   }
 
-  function build() {
+  function disposeScene() {
     group?.clear();
     for (const t of tiles) {
       t.mesh?.geometry.dispose();
@@ -142,11 +161,15 @@
     for (const p of pictures) p.map?.dispose();
     pictures = [];
     tiles = [];
-    hover = selection = null;
-    chosen = 0;
-    caption.textContent = "";
-    if (!words.length) return;
-    if (!renderer && !ctx) createBackend();
+    canvas.removeEventListener("webglcontextrestored", requestPaint);
+    renderer?.dispose();
+    renderer = scene = camera = group = ray = pointer = ctx = null;
+    canvas.width = canvas.height = 1;
+    delete canvas.dataset.engine;
+  }
+
+  function build() {
+    createBackend();
     const photos = Array.from({length:32}, (_, i) => makePicture(i));
     const labels = new Map();
     for (let row = -6; row <= 6; row++) {
@@ -179,21 +202,8 @@
     }
     resize();
   }
-  function refresh() {
-    const book = getActiveCollection();
-    const next = book?.words || [];
-    const signature = JSON.stringify([book?.id, next.map(w => [w.id,w.en])]);
-    words = next;
-    orbit.hidden = !words.length;
-    byId("todayView").classList.toggle("without-orbit", !words.length);
-    if (wordKey !== signature) {
-      wordKey = signature;
-      build();
-    }
-    requestPaint();
-  }
-
   function resize() {
+    if (!gallery.open) return;
     width = stage.clientWidth;
     height = stage.clientHeight;
     if (!width || !height) return;
@@ -320,11 +330,7 @@
     requestPaint();
   };
   canvas.onblur = () => { selection = null; point(null); };
-  document.addEventListener("bookwords:collection",refresh);
   document.addEventListener("visibilitychange",requestPaint);
-  new ResizeObserver(resize).observe(stage);
-  new MutationObserver(requestPaint).observe(document.body,{attributes:true,attributeFilter:["open","hidden"],subtree:true});
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; requestPaint(); }).observe(stage);
   document.addEventListener("pointermove", e => {
     if (!motion() || mobile.matches || document.body.classList.contains("is-studying")) return;
     const panel = e.target.closest(".glow-panel");
@@ -334,8 +340,4 @@
     panel.style.setProperty("--y", e.clientY-b.top+"px");
   }, {passive:true});
   settings();
-  refresh();
-  sheets[0].src = "assets/atlas.webp";
-  sheets[1].src = "assets/scenes.webp";
-  Promise.allSettled(sheets.map(image => image.decode())).then(() => { if (words.length) build(); });
 })();

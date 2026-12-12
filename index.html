@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-12-12-v32" />
+    <meta name="app-version" content="2026-12-12-v33" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
@@ -13,9 +13,9 @@
     <link rel="icon" type="image/svg+xml" href="icons/bookwords-icon.svg" />
     <link rel="apple-touch-icon" href="icons/bookwords-icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=orbit-v32" />
-    <link rel="stylesheet" href="theme-night.css?v=orbit-v32" />
-    <link rel="stylesheet" href="pairs.css?v=orbit-v32" />
+    <link rel="stylesheet" href="styles.css?v=orbit-v33" />
+    <link rel="stylesheet" href="theme-night.css?v=orbit-v33" />
+    <link rel="stylesheet" href="pairs.css?v=orbit-v33" />
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
@@ -84,17 +84,6 @@
 
           <section id="todayView" class="view active" role="tabpanel" aria-labelledby="todayTab">
             <div id="todayDashboard" class="today-dashboard"></div>
-            <div id="orbit" class="orbit">
-              <div class="orbit-stage">
-                <canvas id="globe" tabindex="0" role="button" aria-label="Шар со словами. Стрелки выбирают слово, Enter открывает карточку" title="Вращай шар и нажимай на картинки, чтобы открыть слова"></canvas>
-              </div>
-              <div class="orbit-tools">
-                <button type="button" id="orbitPause" aria-label="Остановить вращение"></button>
-                <button type="button" id="shuffle" title="Выбрать случайное слово"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>Случайное слово</button>
-                <button id="expandOrbit" type="button" aria-label="На весь экран" title="На весь экран"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
-              </div>
-              <output id="orbitCaption" class="orbit-caption"></output>
-            </div>
             <div class="learning-note">Одна звезда за каждый день подряд с выполненным планом.<div id="starBank" class="star-bank"></div></div>
           </section>
           <section id="wordsView" class="view" role="tabpanel" aria-labelledby="wordsTab" hidden>
@@ -114,7 +103,13 @@
           </section>
 
           <section id="cardsView" class="view" role="tabpanel" aria-labelledby="cardsTab" hidden>
-            <div class="section-heading"><div><p class="eyebrow">Карточки</p><h3>Одно слово за раз</h3></div><span id="cardPosition"></span></div>
+            <div class="section-heading"><div><p class="eyebrow">Карточки</p><h3>Одно слово за раз</h3></div><div class="card-navigation">
+              <span id="cardPosition"></span>
+              <button id="openGallery" class="ghost-button" type="button" aria-haspopup="dialog" aria-controls="gallery" data-engine-src="vendor/three.min.js?v=orbit-v33" hidden>
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>
+                3D-галерея
+              </button>
+            </div></div>
             <div class="flashcard-wrap">
               <button id="prevCard" class="icon-button" type="button" title="Предыдущее слово" aria-label="Предыдущее слово">‹</button>
               <article id="flashcard" class="flashcard"></article>
@@ -171,7 +166,19 @@
         <button class="primary-button" type="submit">Сохранить</button>
       </form>
     </dialog>
-    <dialog id="gallery" aria-label="Шар со словами"></dialog>
+    <dialog id="gallery" aria-label="3D-галерея слов">
+      <div id="orbit" class="orbit">
+        <div class="orbit-stage">
+          <canvas id="globe" tabindex="0" role="button" aria-label="Шар со словами. Стрелки выбирают слово, Enter открывает карточку" title="Вращай шар и нажимай на картинки, чтобы открыть слова"></canvas>
+        </div>
+        <div class="orbit-tools">
+          <button type="button" id="orbitPause" aria-label="Остановить вращение"></button>
+          <button type="button" id="shuffle" title="Выбрать случайное слово"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>Случайное слово</button>
+          <button id="expandOrbit" type="button" aria-label="Закрыть галерею" title="Закрыть галерею">×</button>
+        </div>
+        <output id="orbitCaption" class="orbit-caption"></output>
+      </div>
+    </dialog>
     <dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncTitle"><header><h2 id="syncTitle">Синхронизация</h2><form method="dialog"><button type="submit" class="ghost-button" autofocus>Закрыть</button></form></header>        <div id="syncStatus" class="sync-status" title="Облачная синхронизация готова к подключению.">Облако: подготовлено</div>        <div class="data-actions sidebar-actions">
           <button id="installButton" class="ghost-button install-button hidden" type="button">Установить</button>
           <button id="exportButton" class="ghost-button" type="button">Экспорт</button>
@@ -238,13 +245,12 @@
       </article>
     </template>
 
-    <script src="vendor/supabase.js?v=orbit-v32"></script>
-    <script src="book-covers.js?v=orbit-v32"></script>
-    <script src="context-lesson.js?v=orbit-v32"></script>
-    <script src="sync-engine.js?v=orbit-v32"></script>
-    <script src="script.js?v=orbit-v32"></script>
-    <script src="pairs.js?v=orbit-v32"></script>
-    <script src="vendor/three.min.js?v=orbit-v32"></script>
-    <script src="ambience.js?v=orbit-v32"></script>
+    <script src="vendor/supabase.js?v=orbit-v33"></script>
+    <script src="book-covers.js?v=orbit-v33"></script>
+    <script src="context-lesson.js?v=orbit-v33"></script>
+    <script src="sync-engine.js?v=orbit-v33"></script>
+    <script src="script.js?v=orbit-v33"></script>
+    <script src="pairs.js?v=orbit-v33"></script>
+    <script src="ambience.js?v=orbit-v33"></script>
   </body>
 </html>

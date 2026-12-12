@@ -5,7 +5,8 @@ BookWords is a personal English vocabulary app for words collected from books.
 It works as a static Progressive Web App with these features.
 
 - folders for books
-- an interactive Three.js globe with an offline Canvas fallback
+- an illustrated daily plan with ungraded word practice
+- an optional Three.js gallery in Cards with an offline Canvas fallback
 - editable word cards with local illustrations
 - tests for translation, spelling, and listening
 - daily progress and streak stars
