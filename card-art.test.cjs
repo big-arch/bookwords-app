@@ -8,7 +8,7 @@ test("art matches complete terms and explicitly supported phrases", () => {
     ["thinking","thinking"], ["Highlight","highlight"], [" to   convince ", "convince"],
     ["a burrow","burrow"], ["the king","king"], ["fixed mindset","unalterable"],
     ["make up your mind","choice"], ["interminable","interminable"],
-    ["kingdom","cover"], ["delight","cover"], ["bookcase","cover"],
+    ["kingdom","cover"], ["delight","cover"], ["bookcase","books"],
     ["constructor","cover"], ["__proto__","cover"]
   ]) assert.equal(art.resolve({en}).id,id,en);
 });
@@ -29,12 +29,38 @@ test("manual choice survives serialization and automatic mode can be restored", 
   const result = art.resolve(JSON.parse(JSON.stringify(word)));
   assert.equal(result.id,"growth");
   assert.equal(result.example,undefined);
-  assert.equal(art.resolve({...word,art:"cover"}).initials,"T");
+  assert.equal(art.resolve({...word,art:"cover"}).sheet,"study");
   for (const value of ["", undefined, "<img>", "unknown-sheet"]) {
     assert.equal(art.resolve({...word,art:value}).id,"thinking");
   }
-  assert.equal(art.resolve({en:"going to"}).initials,"GT");
+  assert.equal(art.resolve({en:"going to"}).initials,undefined);
   assert.equal(art.resolve({en:"persuade"}).example,undefined);
+});
+
+test("old covers and unknown terms always display actual reading scenes without letters", () => {
+  const variants = new Set();
+  for (const en of ["going to","quantifier","inconceivably","underestimate","under the weather","nothing","worldwide"]) {
+    for (const pref of ["cover", undefined]) {
+      const result = art.resolve({en, art:pref});
+      assert.equal(result.sheet,"study");
+      assert(result.index>=12 && result.index<16);
+      variants.add(result.index);
+      assert.equal(result.initials,undefined);
+      assert.equal(result.example,undefined);
+      assert.equal(result.cue,undefined);
+    }
+  }
+  assert(variants.size>1);
+});
+
+test("extended matches work in the full resolver without inventing example text", () => {
+  for (const [en,ru,id] of [["relentlessness","упорство","perseverance"],["profits","прибыль","investment"],
+    ["keep going","не сдаваться","perseverance"],["investment income","сложные проценты","investment"],
+    ["self-discipline","самодисциплина","habit"],["tutoring","обучение","learn"]]) {
+    const result = art.resolve({en,ru});
+    assert.equal(result.id,id);
+    assert.equal(result.example,undefined);
+  }
 });
 
 test("each illustration is available offline and its crop stays inside its own sheet", () => {

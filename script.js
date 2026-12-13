@@ -157,9 +157,10 @@ function registerPwa() {
 
   window.addEventListener("load", () => {
     let refreshing = false;
+    const updating = Boolean(navigator.serviceWorker.controller);
 
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (refreshing) return;
+      if (!updating || refreshing) return;
       refreshing = true;
       window.location.reload();
     });
@@ -1118,19 +1119,16 @@ function scheduleWord(word, isCorrect, shouldRender = true) {
   if (shouldRender) render();
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = 0.86;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance);
+function speak(text, button) {
+  let context;
+  try { context = getAudioContext(); } catch { /* System speech may still work. */ }
+  BookSpeech.play(text, button, context);
 }
 
 function getAudioContext() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
-  if (!audioContext) audioContext = new AudioContextClass();
+  if (!audioContext || audioContext.state === "closed") audioContext = new AudioContextClass();
   return audioContext;
 }
 
@@ -1225,12 +1223,6 @@ function visualNode(word, className = "word-thumb") {
   picture.style.backgroundPosition = (100*x/(1-w)) + "% " + (100*y/(1-h)) + "%";
   picture.style.setProperty("--ratio", scene.aspect);
   node.append(picture);
-  if (scene.initials) {
-    node.classList.add("letter-cover");
-    const letters = document.createElement("span");
-    letters.textContent = scene.initials;
-    node.append(letters);
-  }
   return node;
 }
 
@@ -1252,8 +1244,24 @@ function chooseArt(word, onChoose) {
     };
     return button;
   }
-  options.append(option("", "Автоматически"), option("cover", "Инициалы"));
+  options.append(option("", "Автоматически"), option("cover", "Книжная сцена"));
   for (const scene of BookArt.choices) choices.append(option(scene.id, scene.label));
+  const search = dialog.querySelector("#artSearch");
+  const empty = dialog.querySelector("#artEmpty");
+  search.value = "";
+  empty.hidden = true;
+  search.oninput = () => {
+    const query = normalize(search.value).replaceAll("ё", "е");
+    const match = BookArt.resolve({en:query, ru:query});
+    let visible = 0;
+    for (const button of choices.children) {
+      const description = (button.dataset.art + " " + button.textContent).toLowerCase().replaceAll("ё", "е");
+      button.hidden = match.id !== button.dataset.art && !description.includes(query);
+      if (!button.hidden) visible++;
+    }
+    empty.hidden = visible > 0;
+    choices.scrollTop = 0;
+  };
   dialog.showModal();
   choices.scrollTop = 0;
   dialog.querySelector('[aria-pressed="true"]')?.focus();
@@ -1463,7 +1471,17 @@ function renderWords(collection) {
       const example = word.example || BookArt.resolve(word).example;
       item.querySelector(".example").textContent = [collection.mixed && word.collectionName, example].filter(Boolean).join(" · ");
       item.querySelector(".speak").innerHTML = uiIcon("sound");
-      item.querySelector(".speak").addEventListener("click", () => speak(word.en));
+      item.querySelector(".speak").addEventListener("click", event => speak(word.en, event.currentTarget));
+      if (example && /[a-z]/i.test(example)) {
+        const listen = document.createElement("button");
+        listen.type = "button";
+        listen.className = "listen-example";
+        listen.title = "Слушать пример";
+        listen.setAttribute("aria-label", "Слушать пример для " + word.en);
+        listen.innerHTML = uiIcon("sound");
+        listen.onclick = () => speak(example, listen);
+        item.querySelector(".example").append(listen);
+      }
       const edit = item.querySelector(".edit");
       edit.dataset.wordId = word.id;
       edit.innerHTML = uiIcon("write");
@@ -1507,10 +1525,10 @@ function setupBookPreview(collection) {
     answer.textContent = current.ru;
     play.setAttribute("aria-label", "Произнести " + current.en);
   }
-  play.hidden = !("speechSynthesis" in window);
-  play.onclick = () => speak(words[index].en);
+  play.onclick = () => speak(words[index].en, play);
   reveal.onclick = () => setAnswer(answer.hidden);
   panel.querySelector("#readingNext").onclick = () => {
+    BookSpeech.stop();
     index = (index + 1) % words.length;
     show();
   };
@@ -1624,6 +1642,7 @@ const memoryGrades = {
 };
 
 function renderCard(collection) {
+  if (activeTab === "cards") BookSpeech.stop();
   const words = collection.words;
   const card = els.flashcard;
   card.onclick = null;
@@ -1643,7 +1662,10 @@ function renderCard(collection) {
   const example = String(word.example || "").trim() || scene.example || "";
   const question = BookWordsContext.create({en:word.en, example});
   const sentence = question ? contextSentence(question, true) : escapeHtml(example);
-  const exampleHtml = example ? `<p class="example" lang="en">${sentence}</p>` : "";
+  const listen = /[a-z]/i.test(example)
+    ? `<button type="button" class="listen-example" title="Слушать пример" aria-label="Слушать пример">${uiIcon("sound")}</button>`
+    : "";
+  const exampleHtml = example ? `<div class="example-line"><p class="example" lang="en">${sentence}</p>${listen}</div>` : "";
   // Bilingual notes can contain the answer. Keep them behind the reveal.
   const hideExample = /[а-яё]/i.test(example);
   const actions = Object.entries(memoryGrades).map(([key, {label, days}]) => {
@@ -1651,6 +1673,29 @@ function renderCard(collection) {
     return `<button type="button" data-memory="${key}">${label}<span>${next}</span></button>`;
   }).join("");
   const art = visualNode(word, "card-art");
+  if (scene.id === "cover" && !art.querySelector("img")) {
+    art.removeAttribute("aria-hidden");
+    const pick = document.createElement("button");
+    pick.className = "pick-scene";
+    pick.type = "button";
+    pick.setAttribute("aria-haspopup", "dialog");
+    pick.innerHTML = uiIcon("write") + "Выбрать рисунок";
+    pick.onclick = event => {
+      event.stopPropagation();
+      chooseArt(word, id => {
+        const stored = findStoredWord(word);
+        if (!stored) return;
+        if (id) stored.art = id;
+        else delete stored.art;
+        saveState();
+        const revealed = card.classList.contains("revealed");
+        renderCard(getActiveCollection());
+        if (revealed) card.querySelector(".reveal-button").click();
+        else card.querySelector(".reveal-button").focus({preventScroll:true});
+      });
+    };
+    art.append(pick);
+  }
   if (scene.cue && !art.querySelector("img")) {
     const cue = document.createElement("span");
     cue.className = "art-caption";
@@ -1686,8 +1731,12 @@ function renderCard(collection) {
     </div>`);
   card.querySelector(".speak-card").onclick = event => {
     event.stopPropagation();
-    speak(word.en);
+    speak(word.en, event.currentTarget);
   };
+  card.querySelector(".listen-example")?.addEventListener("click", event => {
+    event.stopPropagation();
+    speak(example, event.currentTarget);
+  });
   card.querySelector(".edit-card").onclick = event => {
     event.stopPropagation();
     editWord(word);
@@ -1890,7 +1939,10 @@ function renderLessonResult(collection) {
   (next || back).focus({ preventScroll: true });
 }
 
+let listenTimer;
 function renderQuiz(collection) {
+  clearTimeout(listenTimer);
+  BookSpeech.stop();
   ensureStudyDay();
   if (repeatRound && (repeatRound.book !== collection.id || repeatRound.mode !== quizMode || repeatRound.date !== dailyGoal.date)) {
     repeatRound = null;
@@ -1944,13 +1996,6 @@ function renderQuiz(collection) {
   };
   const [label, question, answer] = promptMap[quizMode];
 
-  if (quizMode === "listen" && activeTab === "quiz") {
-    const spokenWord = currentQuizWord;
-    setTimeout(() => {
-      if (activeTab === "quiz" && quizMode === "listen" && currentQuizWord === spokenWord) speak(spokenWord.en);
-    }, 200);
-  }
-
   const choices = quizMode === "en-ru" || quizMode === "ru-en" ? buildChoices(words, answer) : [];
   els.quizCard.innerHTML = `
     <div class="answer-effect" aria-hidden="true"></div>
@@ -1970,7 +2015,15 @@ function renderQuiz(collection) {
   if (speaker && (quizMode === 'ru-en' || quizMode === 'spell')) {
     speaker.innerHTML = uiIcon("sound") + " Подсказка · послушать ответ";
   }
-  speaker?.addEventListener("click", () => speak(currentQuizWord.en));
+  speaker?.addEventListener("click", () => {
+    clearTimeout(listenTimer);
+    speak(currentQuizWord.en, speaker);
+  });
+  if (quizMode === "listen" && activeTab === "quiz") {
+    listenTimer = setTimeout(() => {
+      if (activeTab === "quiz" && !quizWaitingForNext && speaker.isConnected) speak(currentQuizWord.en, speaker);
+    }, 200);
+  }
   if (extra) {
     els.quizCard.querySelector('#speakQuizWord')?.remove();
     els.quizCard.querySelector('.prompt').append(' · ' + (extraRound.index + 1) + ' из ' + extraRound.ids.length);
@@ -2102,7 +2155,7 @@ function checkAnswer(value, answer) {
     els.quizCard.querySelector('.context-sentence').innerHTML = contextSentence(BookWordsContext.create(currentQuizWord), true);
     correctAnswer.classList.remove('hidden');
     correctAnswer.innerHTML = `<strong>${escapeHtml(currentQuizWord.en)}</strong> — ${escapeHtml(currentQuizWord.ru)}<button id="speakContext" class="ghost-button" type="button">${uiIcon('sound')} Послушать предложение</button>`;
-    correctAnswer.querySelector('button').onclick = () => speak(currentQuizWord.example);
+    correctAnswer.querySelector('button').onclick = event => speak(currentQuizWord.example, event.currentTarget);
   }
   showAnswerAnimation(isCorrect, value, answer);
   if (quizMode === 'letters' || quizMode === 'repair') {
@@ -2297,6 +2350,7 @@ function importBackup(file) {
 }
 
 function render() {
+  BookSpeech.stop();
   const collection = getActiveCollection();
   renderCollections();
   renderTopbar(collection);
@@ -2312,6 +2366,8 @@ function render() {
 }
 
 function setActiveTab(tabName) {
+  clearTimeout(listenTimer);
+  BookSpeech.stop();
   const previousTab = activeTab;
   activeTab = tabName;
   window.scrollTo(0, 0);
@@ -2333,7 +2389,6 @@ function setActiveTab(tabName) {
   if (collection && tabName === "words") renderWords(collection);
   if (collection && tabName === "quiz" && (previousTab !== "quiz" || !els.quizCard.children.length)) renderQuiz(collection);
   if (tabName === "quiz") focusQuizInput();
-  if (tabName !== "quiz" && "speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
 function startLesson(mode, useAllBooks = false) {

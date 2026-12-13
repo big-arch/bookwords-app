@@ -16,7 +16,8 @@ const types = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
-  ".webp": "image/webp"
+  ".webp": "image/webp",
+  ".wasm": "application/wasm"
 };
 
 const server = http.createServer((request, response) => {

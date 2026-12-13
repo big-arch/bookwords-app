@@ -14,13 +14,9 @@
 .sheet-mind {background-image:url("assets/mind.webp")}
 .sheet-money {background-image:url("assets/money.webp")}
 .sheet-detail {background-image:url("assets/detail.webp")}
+.sheet-study {background-image:url("assets/study.webp")}
+.sheet-life {background-image:url("assets/life.webp")}
 .illustration img {display:block;width:100%;height:100%;object-fit:cover}
-.letter-cover .card-picture {width:100%;height:100%}
-.letter-cover span+span {
-  position:absolute;inset:0;display:grid;place-items:center;
-  color:var(--accent);font:italic min(37cqw,46cqh)/1 Georgia,serif;
-  letter-spacing:-.06em;text-shadow:0 3px 10px #0009;
-}
 .word-thumb {box-shadow:inset 0 0 0 1px #ffffff20,0 4px 15px #0003}
 
 /* Study spread */
@@ -42,6 +38,14 @@
   content:"";position:absolute;inset:0;pointer-events:none;
   box-shadow:inset 0 0 0 1px #ffffff20,inset 0 -30px 65px #160d0024;border-radius:inherit;
 }
+.pick-scene {
+  display:inline-flex;position:absolute;z-index:1;left:14px;bottom:14px;align-items:center;
+  gap:7px;padding:10px 15px;border-radius:24px;border:1px solid #ffe49465;
+  font-size:14px;color:var(--accent);background:#141317dc;
+}
+.pick-scene:hover {background:#28252b}
+.pick-scene .ui-icon {width:16px;height:16px}
+#artSearch {margin:5px 0 10px}
 .art-caption {
   display:none;position:absolute;inset:auto 0 0;z-index:1;
   padding:65px 24px 22px;font:italic clamp(18px,1.55vw,23px)/1.25 Georgia,serif;
@@ -63,6 +67,20 @@
 .flashcard-head h3 {font-size:clamp(32px,3.65vw,56px);line-height:1.06;letter-spacing:-.05em;min-width:0}
 .speak-card {color:var(--accent);background:#ffe4940c;border-color:#ffe49440}
 .speak-card .ui-icon {width:21px;height:21px}
+.example-line {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.listen-example {display:inline-grid;place-items:center;flex:none;border-radius:50%;width:43px;height:43px;color:var(--sub);background:#ffffff08}
+.word-item .listen-example {vertical-align:middle;margin:-4px 0 -4px 7px;width:32px;height:32px}
+.word-item .listen-example .ui-icon {width:16px;height:16px}
+.listen-example:hover {color:var(--accent);background:#ffe49418}
+button[data-speaking] {color:var(--accent);background:#ffe4941f;box-shadow:inset 0 0 0 1px #ffe49488}
+[data-speaking=playing] .ui-icon {animation:voice-wave .65s ease-in-out infinite alternate}
+@keyframes voice-wave {from{transform:scale(.88)}to{transform:scale(1.15)}}
+#speechStatus {
+  position:fixed;left:50%;bottom:clamp(22px,6vh,72px);z-index:12;transform:translateX(-50%);
+  width:max-content;max-width:min(90vw,440px);padding:13px 20px;border-radius:18px;
+  text-align:center;color:var(--accent);background:#252329;border:1px solid #ffe4944d;
+  box-shadow:0 8px 24px #0006;pointer-events:none;
+}
 .flashcard .example {font-size:clamp(16px,1.42vw,21px);line-height:1.5;margin:0;color:#c9c7cd;white-space:pre-line}
 .flashcard mark {background:transparent;color:var(--accent);font-weight:580;padding:0}
 .reveal-button {min-height:54px;font-size:16px;gap:16px}

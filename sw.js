@@ -1,11 +1,17 @@
-const CACHE_NAME = "bookwords-pwa-v34";
+const CACHE_NAME = "bookwords-pwa-v35";
+const VOICE = "./vendor/flite.wasm";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./theme-night.css",
   "./cards.css",
+  "./art-vocabulary.js",
   "./card-art.js",
+  "./speech.js",
+  "./speech-worker.js",
+  "./assets/life.webp",
+  "./assets/study.webp",
   "./assets/mind.webp",
   "./assets/story.webp",
   "./assets/money.webp",
@@ -34,9 +40,11 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: "reload" })))
-    )
+    caches.open(CACHE_NAME).then(cache => Promise.all([
+      cache.addAll(APP_SHELL.map(url => new Request(url, {cache:"reload"}))),
+      // A failed optional voice download must not prevent installation of the dictionary.
+      cache.add(VOICE).catch(() => {})
+    ]))
   );
   self.skipWaiting();
 });
@@ -56,6 +64,17 @@ self.addEventListener("fetch", (event) => {
   const isSameOrigin = requestUrl.origin === self.location.origin;
 
   if (!isSameOrigin) return;
+
+  if (requestUrl.href === new URL(VOICE, self.registration.scope).href) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const saved = await cache.match(VOICE);
+      if (saved) return saved;
+      const response = await fetch(event.request);
+      if (response.ok) await cache.put(VOICE, response.clone()).catch(() => {});
+      return response;
+    }));
+    return;
+  }
 
   if (event.request.mode === "navigate") {
     event.respondWith(

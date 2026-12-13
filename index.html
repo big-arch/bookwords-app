@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-12-13-v34" />
+    <meta name="app-version" content="2026-12-13-v35" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
@@ -13,10 +13,10 @@
     <link rel="icon" type="image/svg+xml" href="icons/bookwords-icon.svg" />
     <link rel="apple-touch-icon" href="icons/bookwords-icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=orbit-v34" />
-    <link rel="stylesheet" href="theme-night.css?v=orbit-v34" />
-    <link rel="stylesheet" href="cards.css?v=orbit-v34" />
-    <link rel="stylesheet" href="pairs.css?v=orbit-v34" />
+    <link rel="stylesheet" href="styles.css?v=orbit-v35" />
+    <link rel="stylesheet" href="theme-night.css?v=orbit-v35" />
+    <link rel="stylesheet" href="cards.css?v=orbit-v35" />
+    <link rel="stylesheet" href="pairs.css?v=orbit-v35" />
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
@@ -106,7 +106,7 @@
           <section id="cardsView" class="view" role="tabpanel" aria-labelledby="cardsTab" hidden>
             <div class="section-heading"><div><h3>Карточки</h3></div><div class="card-navigation">
               <span id="cardPosition" aria-live="polite"></span>
-              <button id="openGallery" class="ghost-button" type="button" aria-haspopup="dialog" aria-controls="gallery" data-engine-src="vendor/three.min.js?v=orbit-v34" hidden>
+              <button id="openGallery" class="ghost-button" type="button" aria-haspopup="dialog" aria-controls="gallery" data-engine-src="vendor/three.min.js?v=orbit-v35" hidden>
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>
                 3D-галерея
               </button>
@@ -173,6 +173,8 @@
         <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть">×</button></form>
       </header>
       <div class="art-options"></div>
+      <input type="search" id="artSearch" placeholder="Найти рисунок по слову или переводу" aria-label="Поиск иллюстрации" autocomplete="off" />
+      <p id="artEmpty" class="context-help" hidden>Попробуй другое слово или выбери книжную сцену.</p>
       <div class="art-choices"></div>
     </dialog>
     <dialog id="gallery" aria-label="3D-галерея слов">
@@ -254,13 +256,16 @@
       </article>
     </template>
 
-    <script src="vendor/supabase.js?v=orbit-v34"></script>
-    <script src="book-covers.js?v=orbit-v34"></script>
-    <script src="context-lesson.js?v=orbit-v34"></script>
-    <script src="sync-engine.js?v=orbit-v34"></script>
-    <script src="card-art.js?v=orbit-v34"></script>
-    <script src="script.js?v=orbit-v34"></script>
-    <script src="pairs.js?v=orbit-v34"></script>
-    <script src="ambience.js?v=orbit-v34"></script>
+    <script src="vendor/supabase.js?v=orbit-v35"></script>
+    <script src="book-covers.js?v=orbit-v35"></script>
+    <script src="context-lesson.js?v=orbit-v35"></script>
+    <script src="sync-engine.js?v=orbit-v35"></script>
+    <div id="speechStatus" role="status" aria-live="polite" hidden></div>
+    <script src="speech.js?v=orbit-v35"></script>
+    <script src="art-vocabulary.js?v=orbit-v35"></script>
+    <script src="card-art.js?v=orbit-v35"></script>
+    <script src="script.js?v=orbit-v35"></script>
+    <script src="pairs.js?v=orbit-v35"></script>
+    <script src="ambience.js?v=orbit-v35"></script>
   </body>
 </html>

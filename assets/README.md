@@ -1,5 +1,7 @@
 # BookWords illustrations
 
+Version 35 adds `study.webp` and `life.webp`, two original 4 × 4 illustration sheets generated with image_gen on 13 December 2026 and encoded as WebP. The bottom row of `study.webp` provides four reading scenes for entries without an exact visual match. Initials are no longer used on vocabulary cards.
+
 The Today illustration, `reading.webp`, was generated for BookWords on 12 December 2026 and encoded locally as WebP. The word and translation controls are live HTML laid over the illustration.
 
 The dictionary, flashcards and optional gallery use local 4 × 4 sheets generated with image_gen and encoded as WebP. The original sheets `atlas.webp` and `scenes.webp` date from 12 December 2026. Version 34 adds `mind.webp`, `money.webp`, `story.webp` and `detail.webp` on 13 December 2026. These contain 60 new scenes and four decorative covers. The catalog in `card-art.js` defines exact crops and term associations. Initials and text are rendered at runtime. Onest is distributed under the licence in `Onest-OFL.txt`.

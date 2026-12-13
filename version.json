@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-13-v34",
+  "version": "2026-12-13-v35",
   "features": [
     "device-sync-key",
     "force-fresh-pwa-update",
@@ -30,6 +30,9 @@
     "durable-sync-conflicts",
     "visible-book-shelf",
     "illustrated-word-cards",
-    "manual-illustration-picker"
+    "manual-illustration-picker",
+    "offline-english-speech",
+    "spoken-examples",
+    "illustrated-reading-scenes"
   ]
 }

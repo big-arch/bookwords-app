@@ -119,7 +119,7 @@
     }
   }
 
-  function makePicture({sheet, index, rect, initials}, word = "") {
+  function makePicture({sheet, index, rect}, word = "") {
     const surface = document.createElement("canvas");
     surface.width = 288;
     surface.height = 166;
@@ -132,9 +132,8 @@
     const atlas = sheets.get(sheet);
     if (atlas?.naturalWidth) {
       const [x, y, w, h] = rect.map((value, i) => value * (i % 2 ? atlas.naturalHeight : atlas.naturalWidth));
-      // Crop illustrations without distorting them. Keep the full decorative border on covers.
-      const sw = initials ? w : Math.min(w, h * 288 / 166);
-      const sh = initials ? h : Math.min(h, w * 166 / 288);
+      const sw = Math.min(w, h * 288 / 166);
+      const sh = Math.min(h, w * 166 / 288);
       c.drawImage(atlas, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh, 0, 0, 288, 166);
     }
     if (word) {
@@ -144,14 +143,9 @@
       c.textBaseline = "middle";
       c.shadowBlur = 9;
       c.shadowColor = "#100812";
-      if (initials) {
-        c.fillStyle = "#ffe494";
-        c.font = "italic 75px Georgia, serif";
-        c.fillText(initials, 144, 60, 190);
-      }
-      c.font = `bold ${initials ? 36 : 52}px Onest, Arial, sans-serif`;
+      c.font = "bold 52px Onest, Arial, sans-serif";
       c.fillStyle = "#fffdf5";
-      c.fillText(word.length > 16 ? word.slice(0, 15) + "…" : word, 144, initials ? 119 : 83, 253);
+      c.fillText(word.length > 16 ? word.slice(0, 15) + "…" : word, 144, 83, 253);
     }
     c.strokeStyle = "rgba(255,255,255,.3)";
     c.lineWidth = 4;

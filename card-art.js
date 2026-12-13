@@ -1,7 +1,44 @@
 // Offline illustrations. Each row follows the artwork from left to right.
 // Only the first (canonical) term gets the built-in example. A saved example always wins.
 (function (root) {
+  const vocabulary = typeof module !== "undefined" ? require("./art-vocabulary.js") : root.BookArtVocabulary;
   const sheets = {
+    study: [
+      ["learn|learning|study|studying|learner|student|learned|education|knowledge", "Учёба у окна", "I learn a new word every morning."],
+      ["teach|teacher|lesson|classroom|taught|explain|instruction", "Урок в классе", "He likes to teach geography."],
+      ["support|help|assistance|assist|cooperation|teamwork|encourage|encouragement|rely on", "Рука помощи", "His support helped me reach the top."],
+      ["strategy|strategic|plan|planning|anticipate|chess", "Шахматный ход", "A good strategy takes time to develop."],
+      ["doubt|uncertain|uncertainty|unsure|hesitate|hesitation|confusion|confused", "Сомнение", "A sudden doubt stopped her."],
+      ["frustration|frustrated|despair|stress|stressed|disappointed|disappointment|exhausted|burnout", "Трудный день", "He tore up the page in frustration."],
+      ["kindness|kind|care|empathy|generous|generosity|compassion|gratitude", "Забота", "I will always remember her kindness."],
+      ["reward|praise|recognition|award|proud|pride|admire|admiration|medal", "Заслуженная награда", "The medal was a reward for years of work."],
+      ["goal|target|purpose|ambition|intention|objective|aim|goals", "Точно в цель", "She set a clear goal for the year."],
+      ["solution|solve|problem|puzzle|figure out|understanding|understand", "Последняя деталь", "I finally found a solution to the puzzle."],
+      ["agreement|deal|agree|contract|cooperate|trust|partnership|negotiate", "Рукопожатие", "They reached an agreement."],
+      ["nurture|cultivate|foster|develop|development|potential|garden|gardener", "Забота о ростках", "Children need time to nurture their talents."],
+      ["chapter|page|ink|candle|author|literature", "Книга при свечах", "I read one chapter before bed."],
+      ["books|bookcase|bookshelf|tea|stack", "Книги у окна", "There were books all over the room."],
+      ["imagination|imagine|dream|dreams|fiction|fantasy|inspiration", "Волшебная книга", "Stories feed the imagination."],
+      ["reader|armchair|fireplace|cozy|cosy", "Вечер в библиотеке", "She was an avid reader."]
+    ],
+    life: [
+      ["loss|losses|decline|downturn|financial crisis|recession|crash|panic|stock market crash", "Падение рынка", "A sudden drop in prices caused a loss."],
+      ["increase|rise|gain|gains|revenue|accumulate|accumulation|rate of return", "Рост доходов", "We saw an increase in sales."],
+      ["security|secure|safety|bank vault|gold|golden|safe deposit box|financial security", "Банковский сейф", "Savings gave her a sense of security."],
+      ["luxury|expensive|millionaire|sports car|status|mansion|afford|luxurious", "Дорогая машина", "A sports car is a luxury."],
+      ["competition|compete|competitive|rival|rivalry|runner|race|athlete", "Соперники на дорожке", "The competition was intense."],
+      ["research|study closely|examine|investigate|detail|analysis|analyze|observe|observation", "Под лупой", "Our research began with a single leaf."],
+      ["idea|insight|creative|creativity|innovation|invent|invention|discover|intelligence|brilliant", "Озарение", "An idea came to him in the middle of the night."],
+      ["repair|fix|adjust|mechanism|precision|accurate|accuracy|clock", "Мастерская часовщика", "Can you repair this clock?"],
+      ["prepare|preparation|store up|squirrel|acorn|prepared|plan ahead", "Запасы на зиму", "We need to prepare for winter."],
+      ["protection|protect|shelter|insurance|umbrella|rain|rainy|precaution", "Зонт в дождь", "An umbrella offers protection from the rain."],
+      ["consequence|consequences|impact|influence|effect|result|cause|outcome|chain reaction", "Цепная реакция", "Every choice has a consequence."],
+      ["survive|survival|adversity|danger|overcome|hardship|cope with|dangerous|wave", "Парусник среди волн", "The crew fought to survive the storm."],
+      ["perspective|point of view|viewpoint|outlook|vision|look ahead|binoculars", "Вид с высоты", "The view from the peak gave me a new perspective."],
+      ["burden|pressure|overwhelmed|heavy|carry|load|responsibility|weight", "Тяжёлый груз", "He could barely carry the burden."],
+      ["key|unlock|access|clue|keyhole", "Золотой ключ", "I found the key to the door."],
+      ["question|ask|inquire|inquiry|discussion|conversation|discuss|participate", "Вопрос из зала", "She raised her hand to ask a question."]
+    ],
     mind: [
       ["perseverance|persistence|determination|persevere|persist|tenacity", "Подъём в метель", "It took perseverance to reach the summit."],
       ["convince|persuade|persuasion", "Спор над картой", "I tried to convince him to take the safer route."],
@@ -164,15 +201,15 @@
     const raw = normalize(word.en);
     const key = raw.replace(/^(?:to|a|an|the) /, "");
     const mismatch = Object.hasOwn(otherSense, key) && otherSense[key].test(normalize(word.ru));
-    const automatic = mismatch || raw === "to book" ? null : byTerm.get(key);
+    const automatic = mismatch || raw === "to book" ? null : byTerm.get(key) || byTerm.get(vocabulary.match(word));
     const chosen = byTerm.get(word.art);
     if (word.art !== "cover" && (chosen || automatic)) {
       const scene = chosen || automatic;
       return {...scene, cue:cues[scene.id], example:scene === automatic && key === scene.id ? scene.example : undefined};
     }
-    const initials = (raw.match(/[\p{L}\p{N}]+/gu) || ["?"]).slice(0,2).map(s => s[0]).join("").toUpperCase();
-    const color = Array.from(raw).reduce((n,c) => (n * 31 + c.codePointAt(0)) % 4, 0);
-    return {...tile("detail",12 + color), id:"cover", label:"Обложка с инициалами", initials};
+    // Unknown words and old "cover" preferences get a reading scene, never an invented definition.
+    const variant = Array.from(raw).reduce((n,c) => (n * 31 + c.codePointAt(0)) >>> 0, 0) % 4;
+    return {...tile("study",12 + variant), id:"cover", label:"Книжная сцена"};
   }
 
   const api = {choices, resolve, tile};
