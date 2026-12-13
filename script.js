@@ -1203,304 +1203,71 @@ function stableSeed(value) {
     .reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 2166136261);
 }
 
-function generateFallbackImage(word, translation) {
-  const cleanWord = word.trim() || "word";
-  const cleanTranslation = translation.trim() || "перевод";
-  const scene = getSceneMarkup(cleanWord, cleanTranslation);
-
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
-      <defs>
-        <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stop-color="${scene.sky}"/>
-          <stop offset="1" stop-color="${scene.ground}"/>
-        </linearGradient>
-      </defs>
-      <rect width="640" height="360" rx="28" fill="url(#bg)"/>
-      <rect x="22" y="22" width="596" height="316" rx="24" fill="#ffffff" opacity="0.70"/>
-      ${scene.markup}
-    </svg>
-  `;
-
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-function getSceneMarkup(word, translation) {
-  const key = `${word} ${translation}`.toLowerCase();
-  const includes = (...values) => values.some((value) => key.includes(value));
-  const common = {
-    sky: "#dff1f4",
-    ground: "#eaf2df"
-  };
-
-  if (includes("castle", "замок", "крепость")) return { ...common, markup: sceneCastle() };
-  if (includes("forest", "лес")) return { ...common, markup: sceneForest() };
-  if (includes("river", "река")) return { sky: "#dff3ff", ground: "#dbeefa", markup: sceneRiver() };
-  if (includes("door", "двер")) return { ...common, markup: sceneDoor() };
-  if (includes("house", "home", "дом")) return { ...common, markup: sceneHouse() };
-  if (includes("book", "книга")) return { sky: "#f7efe1", ground: "#efe5d6", markup: sceneBook() };
-  if (includes("apple", "яблок")) return { sky: "#f5eadf", ground: "#edf4df", markup: sceneApple() };
-  if (includes("sword", "меч")) return { sky: "#e8eef5", ground: "#e6e6e6", markup: sceneSword() };
-  if (includes("shadow", "тень")) return { sky: "#dfe5ec", ground: "#e9ecef", markup: sceneShadow() };
-  if (includes("light", "свет")) return { sky: "#fff3cc", ground: "#f4ead7", markup: sceneLight() };
-  if (includes("cloak", "плащ", "мантия")) return { sky: "#e9edf4", ground: "#e1e7ed", markup: sceneCloak() };
-  if (includes("wizard", "волшеб")) return { sky: "#ebe7f6", ground: "#e5f1ed", markup: sceneWizard() };
-  if (includes("king", "король")) return { sky: "#f7edcf", ground: "#efe4d0", markup: sceneKing() };
-  if (includes("journey", "wander", "брод", "странств", "путеше")) return { sky: "#e3f0f4", ground: "#e8eddc", markup: sceneJourney() };
-  if (includes("glimpse", "взгляд", "проблеск")) return { sky: "#edf3f6", ground: "#e8ebe5", markup: sceneGlimpse() };
-  if (includes("burrow", "нора")) return { sky: "#e6f0dd", ground: "#dac6a8", markup: sceneBurrow() };
-  if (includes("hill", "холм")) return { sky: "#e5f3f6", ground: "#dfe9cf", markup: sceneHill() };
-  if (includes("whisper", "шеп")) return { sky: "#e8edf2", ground: "#eef1f4", markup: sceneWhisper() };
-
-  return { sky: "#eef3f1", ground: "#f5efe4", markup: sceneAssociation(word, translation) };
-}
-
-function sceneCastle() {
-  return `
-    <rect x="172" y="126" width="296" height="130" rx="10" fill="#b8c3cc"/>
-    <rect x="198" y="84" width="58" height="172" rx="8" fill="#9eabb6"/>
-    <rect x="384" y="84" width="58" height="172" rx="8" fill="#9eabb6"/>
-    <path d="M198 84 h18 v-24 h20 v24 h20 v-24 h20 v24 h18 v34 h-96z" fill="#82919d"/>
-    <path d="M384 84 h18 v-24 h20 v24 h20 v-24 h20 v24 h18 v34 h-96z" fill="#82919d"/>
-    <path d="M276 126 h88 v-42 l-44-34-44 34z" fill="#8fa0ad"/>
-    <path d="M300 256 v-62 q20-34 40 0 v62z" fill="#5d4a3f"/>
-    <rect x="214" y="146" width="28" height="38" rx="14" fill="#eef6f8"/>
-    <rect x="398" y="146" width="28" height="38" rx="14" fill="#eef6f8"/>
-    <path d="M70 256 C162 222 246 232 320 250 C398 270 486 220 570 256 V338 H70z" fill="#9fbe7d" opacity="0.75"/>
-  `;
-}
-
-function sceneForest() {
-  return `
-    <path d="M100 250 L154 92 L208 250z" fill="#2f7d58"/>
-    <path d="M204 250 L270 70 L336 250z" fill="#1f6f4e"/>
-    <path d="M330 250 L398 96 L466 250z" fill="#35885f"/>
-    <path d="M444 250 L506 112 L568 250z" fill="#276f52"/>
-    <rect x="145" y="218" width="18" height="54" fill="#8b6242"/>
-    <rect x="264" y="214" width="20" height="58" fill="#805a3e"/>
-    <rect x="395" y="218" width="18" height="54" fill="#8b6242"/>
-    <path d="M70 270 C170 240 294 250 372 270 C460 294 520 254 590 278 V338 H70z" fill="#b7c987"/>
-  `;
-}
-
-function sceneRiver() {
-  return `
-    <path d="M70 250 C164 204 226 296 320 248 C410 202 486 252 570 218 V338 H70z" fill="#69aee6"/>
-    <path d="M80 280 C176 238 244 306 330 264 C422 218 488 266 560 236" fill="none" stroke="#ffffff" stroke-width="10" opacity="0.7"/>
-    <path d="M96 236 C172 186 232 190 300 226" fill="none" stroke="#8fb56d" stroke-width="30" stroke-linecap="round"/>
-    <path d="M390 220 C460 178 510 184 558 198" fill="none" stroke="#8fb56d" stroke-width="28" stroke-linecap="round"/>
-  `;
-}
-
-function sceneDoor() {
-  return `
-    <rect x="232" y="76" width="176" height="202" rx="12" fill="#9b6545"/>
-    <rect x="254" y="98" width="132" height="180" rx="8" fill="#b87a50"/>
-    <circle cx="368" cy="190" r="8" fill="#f3c35f"/>
-    <path d="M214 278 H426" stroke="#6f4d36" stroke-width="16" stroke-linecap="round"/>
-    <path d="M414 134 C472 134 506 164 524 214" fill="none" stroke="#a8c6d4" stroke-width="10" stroke-linecap="round"/>
-  `;
-}
-
-function sceneHouse() {
-  return `
-    <path d="M168 166 L320 66 L472 166z" fill="#c8584a"/>
-    <rect x="198" y="158" width="244" height="112" rx="14" fill="#f2d8b8"/>
-    <rect x="290" y="204" width="60" height="66" rx="8" fill="#8a5b43"/>
-    <rect x="226" y="188" width="42" height="38" rx="6" fill="#dff3ff"/>
-    <rect x="372" y="188" width="42" height="38" rx="6" fill="#dff3ff"/>
-    <path d="M96 278 C180 248 270 254 338 274 C414 296 494 254 556 276 V338 H96z" fill="#a9c97f"/>
-  `;
-}
-
-function sceneBook() {
-  return `
-    <path d="M126 110 Q222 74 320 126 V270 Q220 222 126 260z" fill="#ffffff"/>
-    <path d="M514 110 Q418 74 320 126 V270 Q420 222 514 260z" fill="#f8f1e6"/>
-    <path d="M320 126 V270" stroke="#c5b49c" stroke-width="8"/>
-    <path d="M164 142 C208 124 252 130 292 150 M164 178 C212 158 252 166 292 184 M164 214 C214 196 252 202 292 220" stroke="#9b8d7b" stroke-width="8" stroke-linecap="round"/>
-    <path d="M348 148 C390 128 434 126 476 142 M348 184 C394 162 434 164 476 178 M348 220 C392 200 434 202 476 212" stroke="#9b8d7b" stroke-width="8" stroke-linecap="round"/>
-  `;
-}
-
-function sceneApple() {
-  return `
-    <path d="M302 126 C252 86 180 130 198 204 C216 282 284 276 320 244 C356 276 424 282 442 204 C460 130 388 86 338 126 C330 132 310 132 302 126z" fill="#d84b3f"/>
-    <path d="M320 126 C318 92 336 72 366 58" fill="none" stroke="#6d4c36" stroke-width="12" stroke-linecap="round"/>
-    <path d="M364 60 C408 56 426 82 424 106 C388 108 366 92 364 60z" fill="#4e9b63"/>
-    <ellipse cx="276" cy="170" rx="18" ry="30" fill="#ffffff" opacity="0.28"/>
-    <path d="M130 282 C236 254 404 254 510 282 V338 H130z" fill="#b8cc83"/>
-  `;
-}
-
-function sceneSword() {
-  return `
-    <path d="M342 62 L366 86 L276 218 L252 194z" fill="#d8e2e8"/>
-    <path d="M342 62 L326 178 L276 218z" fill="#b9c7d0"/>
-    <rect x="224" y="190" width="102" height="22" rx="11" transform="rotate(45 275 201)" fill="#c49435"/>
-    <rect x="206" y="220" width="86" height="34" rx="12" transform="rotate(45 249 237)" fill="#5d4a3f"/>
-    <circle cx="218" cy="268" r="18" fill="#c49435"/>
-    <path d="M132 278 H514" stroke="#b0b9bf" stroke-width="12" stroke-linecap="round"/>
-  `;
-}
-
-function sceneShadow() {
-  return `
-    <circle cx="238" cy="102" r="44" fill="#f4c95d"/>
-    <rect x="330" y="122" width="64" height="112" rx="28" fill="#687382"/>
-    <circle cx="362" cy="92" r="30" fill="#687382"/>
-    <path d="M356 232 C270 250 214 274 144 310 H448 C420 274 394 250 356 232z" fill="#1f2933" opacity="0.30"/>
-    <path d="M96 272 H552" stroke="#bac2ca" stroke-width="12" stroke-linecap="round"/>
-  `;
-}
-
-function sceneLight() {
-  return `
-    <circle cx="320" cy="128" r="56" fill="#f8ce4a"/>
-    <g stroke="#f8ce4a" stroke-width="12" stroke-linecap="round">
-      <path d="M320 42 V18"/><path d="M320 238 V214"/><path d="M234 128 H208"/><path d="M432 128 H406"/>
-      <path d="M260 68 L240 48"/><path d="M380 188 L400 208"/><path d="M380 68 L400 48"/><path d="M260 188 L240 208"/>
-    </g>
-    <path d="M206 270 C250 222 390 222 434 270z" fill="#ffffff" opacity="0.58"/>
-  `;
-}
-
-function sceneCloak() {
-  return `
-    <circle cx="320" cy="86" r="32" fill="#d7a77a"/>
-    <path d="M276 116 C230 164 218 224 206 286 H434 C422 224 410 164 364 116 C346 132 294 132 276 116z" fill="#40536b"/>
-    <path d="M280 124 C286 178 284 226 266 286" fill="none" stroke="#2d3a4b" stroke-width="14" stroke-linecap="round"/>
-    <path d="M360 124 C354 178 356 226 374 286" fill="none" stroke="#2d3a4b" stroke-width="14" stroke-linecap="round"/>
-    <circle cx="320" cy="138" r="10" fill="#d99a2b"/>
-  `;
-}
-
-function sceneWizard() {
-  return `
-    <path d="M284 112 L320 36 L356 112z" fill="#4d5a9a"/>
-    <circle cx="320" cy="122" r="32" fill="#d7a77a"/>
-    <path d="M270 156 H370 L398 284 H242z" fill="#5b6ab5"/>
-    <path d="M392 116 L478 64" stroke="#7b5f3d" stroke-width="10" stroke-linecap="round"/>
-    <path d="M484 58 L498 36 M484 58 L510 62 M484 58 L496 82" stroke="#f8ce4a" stroke-width="8" stroke-linecap="round"/>
-    <path d="M286 148 C306 166 334 166 354 148" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
-  `;
-}
-
-function sceneKing() {
-  return `
-    <path d="M242 116 L278 72 L320 116 L362 72 L398 116 V158 H242z" fill="#d99a2b"/>
-    <circle cx="320" cy="174" r="46" fill="#d7a77a"/>
-    <path d="M236 260 C252 208 388 208 404 260 V292 H236z" fill="#7b3f57"/>
-    <circle cx="278" cy="128" r="8" fill="#e8f1f4"/><circle cx="320" cy="128" r="8" fill="#e8f1f4"/><circle cx="362" cy="128" r="8" fill="#e8f1f4"/>
-  `;
-}
-
-function sceneJourney() {
-  return `
-    <path d="M86 276 C178 178 236 322 320 222 C398 130 466 214 558 126" fill="none" stroke="#c09255" stroke-width="18" stroke-linecap="round"/>
-    <path d="M98 284 C184 204 240 330 326 232 C402 146 468 226 552 140" fill="none" stroke="#f5e6c8" stroke-width="8" stroke-linecap="round"/>
-    <circle cx="214" cy="190" r="20" fill="#2f8f83"/>
-    <path d="M214 210 V260 M214 226 L184 250 M214 226 L244 250" stroke="#2f8f83" stroke-width="10" stroke-linecap="round"/>
-    <path d="M474 108 L550 108 L550 156 L474 156z" fill="#c94f64"/>
-  `;
-}
-
-function sceneGlimpse() {
-  return `
-    <rect x="150" y="72" width="340" height="190" rx="18" fill="#7d8f9f"/>
-    <rect x="176" y="98" width="288" height="138" rx="10" fill="#dff3ff"/>
-    <path d="M320 98 V236 M176 167 H464" stroke="#7d8f9f" stroke-width="10"/>
-    <path d="M238 210 C276 150 364 150 402 210 C364 234 276 234 238 210z" fill="#ffffff" opacity="0.86"/>
-    <circle cx="320" cy="204" r="20" fill="#2f73c8"/>
-    <path d="M498 104 C536 130 556 166 560 214" fill="none" stroke="#d99a2b" stroke-width="12" stroke-linecap="round"/>
-  `;
-}
-
-function sceneBurrow() {
-  return `
-    <path d="M112 260 C188 140 452 140 528 260z" fill="#a88967"/>
-    <ellipse cx="320" cy="250" rx="92" ry="68" fill="#4b382b"/>
-    <ellipse cx="320" cy="262" rx="58" ry="42" fill="#2d211a"/>
-    <path d="M118 260 C210 232 438 232 522 260 V338 H118z" fill="#8fb56d"/>
-    <path d="M168 230 C194 178 232 158 282 148" fill="none" stroke="#6f8f4e" stroke-width="14" stroke-linecap="round"/>
-  `;
-}
-
-function sceneHill() {
-  return `
-    <path d="M70 278 C180 114 454 114 570 278 V338 H70z" fill="#9fbe7d"/>
-    <path d="M120 288 C220 180 414 180 520 288" fill="none" stroke="#799b5c" stroke-width="12" stroke-linecap="round"/>
-    <circle cx="482" cy="82" r="34" fill="#f2c85b"/>
-  `;
-}
-
-function sceneWhisper() {
-  return `
-    <circle cx="246" cy="130" r="36" fill="#d7a77a"/>
-    <path d="M196 248 C206 182 286 182 296 248z" fill="#5d7fa3"/>
-    <circle cx="394" cy="130" r="36" fill="#d7a77a"/>
-    <path d="M344 248 C354 182 434 182 444 248z" fill="#9d6b7b"/>
-    <path d="M286 122 C320 100 350 100 382 122" fill="none" stroke="#8b9aa5" stroke-width="7" stroke-dasharray="10 12" stroke-linecap="round"/>
-    <text x="320" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#687382" text-anchor="middle">shh...</text>
-  `;
-}
-
-function sceneAssociation(word, translation) {
-  return `
-    <rect x="118" y="86" width="178" height="128" rx="16" fill="#ffffff"/>
-    <path d="M138 122 H276 M138 156 H244 M138 190 H266" stroke="#a5b2bc" stroke-width="10" stroke-linecap="round"/>
-    <circle cx="426" cy="132" r="42" fill="#d7a77a"/>
-    <path d="M352 252 C368 186 484 186 500 252z" fill="#2f8f83"/>
-    <path d="M292 150 C334 128 360 126 392 132" fill="none" stroke="#d99a2b" stroke-width="12" stroke-linecap="round"/>
-    <rect x="330" y="64" width="178" height="48" rx="12" fill="#ffffff" opacity="0.92"/>
-    <text x="419" y="96" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2933" text-anchor="middle">${escapeSvg(word)}</text>
-
-  `;
-}
-
-function escapeSvg(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-// The two bundled sheets also work when the dictionary is offline.
-const illustratedWords = [
-  "sunset", "cat", "moon", "sunflower", "lighthouse", "city", "forest", "sailboat",
-  "castle", "tiger", "gate", "balloon", "flower", "aurora", "fox", "mountain",
-  "burrow", "wander", "cloak", "book", "apple", "door", "river", "house",
-  "wizard", "king", "light", "shadow", "journey", "whisper", "hill", "money"
-];
-
-function renderGeneratedPreview() {
-  const word = els.wordEnglish.value.trim();
-  const translation = els.wordRussian.value.trim();
-  els.generatedPreview.innerHTML = "";
-  if (!word || !translation) {
-    els.generatedPreview.textContent = "Сцена появится после перевода";
-    return;
-  }
-
-  els.generatedPreview.append(visualNode({en:word,ru:translation},"preview-art"));
-}
+let draftArt = "";
 
 function visualNode(word, className = "word-thumb") {
-  const node = document.createElement("div");
-  node.className = className;
-  const index = illustratedWords.indexOf(normalize(word.en));
-  if (index >= 0) {
-    node.classList.add("illustration", index < 16 ? "landscape" : "story");
-    node.style.backgroundPosition = (index % 4 * 100/3) + "% " + (Math.floor(index % 16 / 4) * 100/3) + "%";
+  const node = document.createElement("span");
+  node.className = className + " illustration";
+  node.setAttribute("aria-hidden", "true");
+  if (!word.art && /^data:image\/(png|jpeg|webp);base64,/.test(word.image)) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.src = word.image;
+    node.append(img);
     return node;
   }
-
-  const img = document.createElement("img");
-  img.alt = "";
-  img.loading = "lazy";
-  img.src = /^data:image\/(png|jpeg|webp);base64,/.test(word.image) ? word.image : generateFallbackImage(word.en, word.ru);
-  node.append(img);
+  const scene = BookArt.resolve(word);
+  const [x,y,w,h] = scene.rect;
+  const picture = document.createElement("span");
+  picture.className = "card-picture sheet-" + scene.sheet;
+  picture.style.backgroundSize = (100/w) + "% " + (100/h) + "%";
+  picture.style.backgroundPosition = (100*x/(1-w)) + "% " + (100*y/(1-h)) + "%";
+  picture.style.setProperty("--ratio", scene.aspect);
+  node.append(picture);
+  if (scene.initials) {
+    node.classList.add("letter-cover");
+    const letters = document.createElement("span");
+    letters.textContent = scene.initials;
+    node.append(letters);
+  }
   return node;
+}
+
+function chooseArt(word, onChoose) {
+  const dialog = document.querySelector("#artPicker");
+  const options = dialog.querySelector(".art-options");
+  const choices = dialog.querySelector(".art-choices");
+  options.replaceChildren();
+  choices.replaceChildren();
+  function option(id, label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.art = id;
+    button.setAttribute("aria-pressed", String((word.art || "") === id));
+    button.append(visualNode({...word, art:id}, "pick-art"), label);
+    button.onclick = () => {
+      dialog.close();
+      onChoose(id);
+    };
+    return button;
+  }
+  options.append(option("", "Автоматически"), option("cover", "Инициалы"));
+  for (const scene of BookArt.choices) choices.append(option(scene.id, scene.label));
+  dialog.showModal();
+  choices.scrollTop = 0;
+  dialog.querySelector('[aria-pressed="true"]')?.focus();
+}
+
+function draftWord() {
+  return {en:els.wordEnglish.value.trim(), ru:els.wordRussian.value.trim(), art:draftArt};
+}
+
+function renderGeneratedPreview() {
+  const word = draftWord();
+  els.generatedPreview.disabled = !word.en;
+  els.generatedPreview.innerHTML = word.en ? uiIcon("write") : "Иллюстрация";
+  if (word.en) els.generatedPreview.prepend(visualNode(word, "preview-art"));
 }
 
 function selectCollection(collection) {
@@ -1603,6 +1370,28 @@ function editWord(word) {
   const message = form.querySelector('[role="alert"]');
   message.hidden = true;
   for (const field of ["en", "ru", "example"]) form.elements[field].value = stored[field] || "";
+  const editArt = form.querySelector("#editArt");
+  let choice = stored.art || "";
+  const draft = () => {
+    const en = form.elements.en.value.trim(), ru = form.elements.ru.value.trim();
+    const image = en === stored.en && ru === stored.ru ? stored.image : "";
+    return {en, ru, image, art:choice};
+  };
+  const preview = () => {
+    const current = draft();
+    const label = document.createElement("span");
+    label.textContent = !choice ? "Автоматически" : BookArt.resolve(current).label;
+    editArt.innerHTML = '<span>Иллюстрация</span>' + uiIcon("write");
+    editArt.firstElementChild.append(label);
+    editArt.prepend(visualNode(current, "preview-art"));
+  };
+  form.elements.en.oninput = () => {
+    choice = normalize(form.elements.en.value) === normalize(stored.en) ? stored.art || "" : "";
+    preview();
+  };
+  form.elements.ru.oninput = preview;
+  editArt.onclick = () => chooseArt(draft(), id => { choice = id; preview(); });
+  preview();
   form.onsubmit = event => {
     event.preventDefault();
     const en = form.elements.en.value.trim();
@@ -1617,11 +1406,17 @@ function editWord(word) {
       stored.image = "";
       delete stored.imageKey;
     }
+    if (choice) stored.art = choice;
+    else delete stored.art;
     Object.assign(stored, {en, ru, example:form.elements.example.value.trim()});
     saveState();
     dialog.close();
     if (wordSearch && !matchesWordSearch(stored)) wordSearch = els.wordSearch.value = "";
     render();
+    if (activeTab === "cards") {
+      els.flashcard.querySelector(".edit-card")?.focus({preventScroll:true});
+      return;
+    }
     els.wordList.querySelectorAll(".edit").forEach(button => {
       if (button.dataset.wordId === stored.id) button.focus({ preventScroll:true });
     });
@@ -1665,9 +1460,8 @@ function renderWords(collection) {
       item.querySelector("h4").textContent = word.en;
       item.querySelector(".status-pill").textContent = statusText(word.score);
       item.querySelector(".translation").textContent = word.ru;
-      item.querySelector(".example").textContent = collection.mixed
-        ? `${word.collectionName} · ${word.example || "Без примера"}`
-        : word.example || "Без примера";
+      const example = word.example || BookArt.resolve(word).example;
+      item.querySelector(".example").textContent = [collection.mixed && word.collectionName, example].filter(Boolean).join(" · ");
       item.querySelector(".speak").innerHTML = uiIcon("sound");
       item.querySelector(".speak").addEventListener("click", () => speak(word.en));
       const edit = item.querySelector(".edit");
@@ -1822,78 +1616,107 @@ function renderLessonCard(mode, words, target) {
     </button>`;
 }
 
+const memoryGrades = {
+  again: { label:"Забыл", days:0, delta:-2 },
+  hard: { label:"Трудно", days:1, delta:-1 },
+  good: { label:"Хорошо", days:4, delta:1 },
+  easy: { label:"Легко", days:10, delta:2 }
+};
+
 function renderCard(collection) {
   const words = collection.words;
-  document.querySelector("#cardPosition").textContent = words.length ? `${cardIndex + 1} / ${words.length}` : "";
+  const card = els.flashcard;
+  card.onclick = null;
+  card.classList.remove("revealed");
+  els.prevCard.disabled = els.nextCard.disabled = words.length < 2;
+  const position = document.querySelector("#cardPosition");
   if (!words.length) {
-    els.flashcard.onclick = null;
-    els.flashcard.innerHTML = `<div class="empty-list">Добавь слова, и здесь появятся карточки.</div>`;
+    position.textContent = "";
+    card.innerHTML = `<div class="empty-list">Добавь слова, и здесь появятся карточки.</div>`;
     return;
   }
 
-  cardIndex = (cardIndex + words.length) % words.length;
+  cardIndex = (cardIndex % words.length + words.length) % words.length;
   const word = words[cardIndex];
-  document.querySelector("#cardPosition").textContent = `${cardIndex + 1} / ${words.length}`;
-  els.flashcard.innerHTML = "";
-  els.flashcard.append(visualNode(word, "card-art"));
-  els.flashcard.insertAdjacentHTML(
-    "beforeend",
-    `
-      <div class="flashcard-head">
-        <div>
-          <h3>${escapeHtml(word.en)}</h3>
-          <p class="card-hint">Нажми, чтобы открыть перевод</p>
-        </div>
-        <button class="speak-card" type="button" aria-label="Произнести слово">${uiIcon("sound")}</button>
+  position.textContent = `${cardIndex + 1} / ${words.length}`;
+  const scene = BookArt.resolve(word);
+  const example = String(word.example || "").trim() || scene.example || "";
+  const question = BookWordsContext.create({en:word.en, example});
+  const sentence = question ? contextSentence(question, true) : escapeHtml(example);
+  const exampleHtml = example ? `<p class="example" lang="en">${sentence}</p>` : "";
+  // Bilingual notes can contain the answer. Keep them behind the reveal.
+  const hideExample = /[а-яё]/i.test(example);
+  const actions = Object.entries(memoryGrades).map(([key, {label, days}]) => {
+    const next = days === 0 ? "Сейчас" : days === 1 ? "Завтра" : `Через ${days} ${days < 5 ? "дня" : "дней"}`;
+    return `<button type="button" data-memory="${key}">${label}<span>${next}</span></button>`;
+  }).join("");
+  const art = visualNode(word, "card-art");
+  if (scene.cue && !art.querySelector("img")) {
+    const cue = document.createElement("span");
+    cue.className = "art-caption";
+    cue.id = "cardCue";
+    cue.textContent = scene.cue;
+    art.removeAttribute("aria-hidden");
+    art.append(cue);
+  }
+  card.replaceChildren(art);
+  card.insertAdjacentHTML("beforeend", `
+    <div class="card-copy">
+      <div class="card-origin">
+        ${uiIcon("book")}<span>${escapeHtml(word.collectionName || collection.name)}</span>
+        <button type="button" class="edit-card" title="Изменить слово и иллюстрацию" aria-label="Изменить слово и иллюстрацию" aria-haspopup="dialog">${uiIcon("write")}</button>
       </div>
-      <button type="button" class="ghost-button reveal-button" aria-controls="cardTranslation">Показать перевод</button>
-      <div id="cardTranslation" class="card-reveal hidden" tabindex="-1" role="group" aria-label="Перевод и пример">
-        <p class="big-translation">${escapeHtml(word.ru)}</p>
-        <p class="example">${escapeHtml(word.example || "Добавь пример из книги, чтобы слово жило в контексте.")}</p>
-        <p class="dictionary-links">Значения и примеры: <a href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(word.en.toLowerCase())}" target="_blank" rel="noopener noreferrer">Cambridge ↗</a></p>
-        <div class="memory-actions">
-          <button type="button" data-memory="again">Забыл</button>
-          <button type="button" data-memory="hard">Трудно</button>
-          <button type="button" data-memory="good">Хорошо</button>
-          <button type="button" data-memory="easy">Легко</button>
+      <div class="card-question">
+        <div class="flashcard-head">
+          <h3 id="cardTerm" lang="en">${escapeHtml(word.en)}</h3>
+          <button class="speak-card" type="button" aria-label="Произнести слово">${uiIcon("sound")}</button>
         </div>
+        ${hideExample ? "" : exampleHtml}
       </div>
-    `
-  );
-  els.flashcard.querySelector(".speak-card").addEventListener("click", (event) => {
+      <button type="button" class="primary-button reveal-button" aria-expanded="false" aria-controls="cardTranslation" aria-describedby="cardTerm">Показать перевод ${uiIcon("arrow")}</button>
+      <div id="cardTranslation" class="card-reveal hidden" tabindex="-1" role="group" aria-labelledby="answerText">
+        <div class="answer-line">
+          <p id="answerText" class="big-translation">${escapeHtml(word.ru)}</p>
+          <a class="card-dictionary" href="https://dictionary.cambridge.org/dictionary/english/${encodeURIComponent(word.en.toLowerCase())}" target="_blank" rel="noopener noreferrer">Cambridge ↗</a>
+        </div>
+        ${hideExample ? exampleHtml : ""}
+        <p class="grade-label">Как запомнилось слово?</p>
+        <div class="memory-actions">${actions}</div>
+      </div>
+    </div>`);
+  card.querySelector(".speak-card").onclick = event => {
     event.stopPropagation();
     speak(word.en);
-  });
-  els.flashcard.onclick = () => {
-    els.flashcard.onclick = null;
-    const translation = els.flashcard.querySelector(".card-reveal");
-    translation.classList.remove("hidden");
-    els.flashcard.querySelector(".reveal-button").classList.add("hidden");
-    els.flashcard.querySelector(".card-hint").textContent = "Перевод открыт";
-    translation.focus({ preventScroll: true });
-    translation.scrollIntoView({ block: "nearest", behavior: "instant" });
   };
-  els.flashcard.querySelectorAll("[data-memory]").forEach((button) => {
-    button.addEventListener("click", (event) => {
+  card.querySelector(".edit-card").onclick = event => {
+    event.stopPropagation();
+    editWord(word);
+  };
+  card.onclick = () => {
+    card.onclick = null;
+    card.classList.add("revealed");
+    const translation = card.querySelector(".card-reveal");
+    const button = card.querySelector(".reveal-button");
+    if (art.querySelector(".art-caption")) translation.setAttribute("aria-describedby", "cardCue");
+    button.setAttribute("aria-expanded", "true");
+    button.classList.add("hidden");
+    translation.classList.remove("hidden");
+    translation.focus({preventScroll:true});
+    translation.scrollIntoView({block:"nearest", behavior:"instant"});
+  };
+  card.querySelectorAll("[data-memory]").forEach(button => {
+    button.onclick = event => {
       event.stopPropagation();
       applyMemoryGrade(word, button.dataset.memory);
-    });
+    };
   });
 }
 
 function applyMemoryGrade(word, grade) {
   const storedWord = findStoredWord(word);
   if (!storedWord) return;
-
-  const delta = {
-    again: -2,
-    hard: -1,
-    good: 1,
-    easy: 2
-  }[grade];
-
+  const {delta, days} = memoryGrades[grade];
   storedWord.score = Math.max(0, Math.min(5, storedWord.score + delta));
-  const days = { again: 0, hard: 1, good: 4, easy: 10 }[grade];
   storedWord.dueAt = Date.now() + days * 86400000;
   saveState();
 
@@ -2611,6 +2434,7 @@ els.wordForm.addEventListener("submit", (event) => {
     en,
     ru,
     example: els.wordExample.value.trim(),
+    ...(draftArt ? {art:draftArt} : {}),
     image: "",
     score: 0,
     dueAt: Date.now()
@@ -2620,6 +2444,7 @@ els.wordForm.addEventListener("submit", (event) => {
   lastAddedWordId = newWord.id;
 
   els.wordForm.reset();
+  draftArt = "";
   autoTranslationActive = true;
   lastTranslationQuery = "";
   hideTranslationSuggestions();
@@ -2634,8 +2459,15 @@ els.wordForm.addEventListener("submit", (event) => {
   setActiveTab("words");
 });
 
+els.generatedPreview.onclick = () => chooseArt(draftWord(), id => {
+  draftArt = id;
+  renderGeneratedPreview();
+});
+
 els.wordEnglish.addEventListener("input", () => {
+  draftArt = "";
   if (autoTranslationActive) els.wordRussian.value = "";
+  renderGeneratedPreview();
   if (!els.wordEnglish.value.trim()) autoTranslationActive = true;
   lastTranslationQuery = "";
   requestTranslationsForCurrentWord();

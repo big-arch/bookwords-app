@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101012" />
     <meta name="description" content="BookWords помогает учить английские слова из книг через карточки, тесты, звук и визуальные ассоциации." />
-    <meta name="app-version" content="2026-12-12-v33" />
+    <meta name="app-version" content="2026-12-13-v34" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BookWords" />
@@ -13,9 +13,10 @@
     <link rel="icon" type="image/svg+xml" href="icons/bookwords-icon.svg" />
     <link rel="apple-touch-icon" href="icons/bookwords-icon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="stylesheet" href="styles.css?v=orbit-v33" />
-    <link rel="stylesheet" href="theme-night.css?v=orbit-v33" />
-    <link rel="stylesheet" href="pairs.css?v=orbit-v33" />
+    <link rel="stylesheet" href="styles.css?v=orbit-v34" />
+    <link rel="stylesheet" href="theme-night.css?v=orbit-v34" />
+    <link rel="stylesheet" href="cards.css?v=orbit-v34" />
+    <link rel="stylesheet" href="pairs.css?v=orbit-v34" />
   </head>
   <body>
     <a class="skip-link" href="#main">К содержимому</a>
@@ -77,7 +78,7 @@
                 <div id="translationSuggestions" class="suggestions hidden" aria-label="Варианты перевода"></div>
               </div>
               <label class="form-field example-field">Контекст из книги <span class="optional">необязательно</span><input id="wordExample" type="text" placeholder="Пример из книги" autocomplete="off" /></label>
-              <div id="generatedPreview" class="generated-preview" aria-live="polite"></div>
+              <button type="button" id="generatedPreview" class="generated-preview" aria-label="Выбрать иллюстрацию" title="Выбрать иллюстрацию" aria-haspopup="dialog"></button>
               <button type="submit" class="primary-button"><span aria-hidden="true">+</span>Добавить</button>
             </form>
           </div>
@@ -103,9 +104,9 @@
           </section>
 
           <section id="cardsView" class="view" role="tabpanel" aria-labelledby="cardsTab" hidden>
-            <div class="section-heading"><div><p class="eyebrow">Карточки</p><h3>Одно слово за раз</h3></div><div class="card-navigation">
-              <span id="cardPosition"></span>
-              <button id="openGallery" class="ghost-button" type="button" aria-haspopup="dialog" aria-controls="gallery" data-engine-src="vendor/three.min.js?v=orbit-v33" hidden>
+            <div class="section-heading"><div><h3>Карточки</h3></div><div class="card-navigation">
+              <span id="cardPosition" aria-live="polite"></span>
+              <button id="openGallery" class="ghost-button" type="button" aria-haspopup="dialog" aria-controls="gallery" data-engine-src="vendor/three.min.js?v=orbit-v34" hidden>
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg>
                 3D-галерея
               </button>
@@ -161,10 +162,18 @@
       <form id="editForm" class="context-editor">
         <label>Английское слово<input name="en" lang="en" required autocomplete="off"></label>
         <label>Перевод<input name="ru" required autocomplete="off"></label>
+        <button type="button" id="editArt" aria-haspopup="dialog"></button>
         <label>Пример из книги<textarea name="example" rows="3" lang="en"></textarea></label>
         <p role="alert" class="feedback bad" hidden></p>
         <button class="primary-button" type="submit">Сохранить</button>
       </form>
+    </dialog>
+    <dialog id="artPicker" aria-labelledby="artTitle">
+      <header><h2 id="artTitle">Иллюстрация</h2>
+        <form method="dialog"><button type="submit" class="icon-button" aria-label="Закрыть">×</button></form>
+      </header>
+      <div class="art-options"></div>
+      <div class="art-choices"></div>
     </dialog>
     <dialog id="gallery" aria-label="3D-галерея слов">
       <div id="orbit" class="orbit">
@@ -245,12 +254,13 @@
       </article>
     </template>
 
-    <script src="vendor/supabase.js?v=orbit-v33"></script>
-    <script src="book-covers.js?v=orbit-v33"></script>
-    <script src="context-lesson.js?v=orbit-v33"></script>
-    <script src="sync-engine.js?v=orbit-v33"></script>
-    <script src="script.js?v=orbit-v33"></script>
-    <script src="pairs.js?v=orbit-v33"></script>
-    <script src="ambience.js?v=orbit-v33"></script>
+    <script src="vendor/supabase.js?v=orbit-v34"></script>
+    <script src="book-covers.js?v=orbit-v34"></script>
+    <script src="context-lesson.js?v=orbit-v34"></script>
+    <script src="sync-engine.js?v=orbit-v34"></script>
+    <script src="card-art.js?v=orbit-v34"></script>
+    <script src="script.js?v=orbit-v34"></script>
+    <script src="pairs.js?v=orbit-v34"></script>
+    <script src="ambience.js?v=orbit-v34"></script>
   </body>
 </html>

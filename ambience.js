@@ -12,7 +12,7 @@
   let width = 1, height = 1, ratio = 1, down, hover, frame, lastTime = 0;
   let rotation = -.06, tilt = .06, velocity = 0, selection = null;
   let renderer, scene, camera, ctx, group, ray, pointer;
-  let pictures = [], tiles = [], sheets = [];
+  let pictures = [], tiles = [], sheets = new Map();
   const mobile = matchMedia("(max-width: 700px)");
   const motion = () => enabled && !reduce.matches;
   const spin = () => motion() && !paused && !down && !hover && !selection;
@@ -61,13 +61,18 @@
     gallery.showModal();
     canvas.focus();
     caption.textContent = "Загружаем иллюстрации…";
-    const pending = sheets = [new Image(), new Image()];
-    sheets[0].src = "assets/atlas.webp";
-    sheets[1].src = "assets/scenes.webp";
-    await Promise.allSettled(pending.map(image => image.decode()));
+    const layout = makeLayout();
+    const pending = sheets = new Map();
+    for (const { art } of layout) {
+      if (pending.has(art.sheet)) continue;
+      const image = new Image();
+      image.src = window.bookWordsSheets?.[art.sheet] || `assets/${art.sheet}.webp`;
+      pending.set(art.sheet, image);
+    }
+    await Promise.allSettled(Array.from(pending.values(), image => image.decode()));
     if (!gallery.open || pending !== sheets) return;
     caption.textContent = "";
-    build();
+    build(layout);
     sizeObserver.observe(stage);
   };
   byId("expandOrbit").onclick = () => gallery.close();
@@ -77,7 +82,7 @@
     frame = lastTime = velocity = 0;
     down = hover = selection = null;
     words = [];
-    sheets = [];
+    sheets.clear();
     caption.textContent = "";
     disposeScene();
   };
@@ -114,7 +119,7 @@
     }
   }
 
-  function makePicture(index, word = "") {
+  function makePicture({sheet, index, rect, initials}, word = "") {
     const surface = document.createElement("canvas");
     surface.width = 288;
     surface.height = 166;
@@ -124,21 +129,29 @@
     c.clip();
     c.fillStyle = ["#7b533b","#434355","#28594c","#645483"][index % 4];
     c.fillRect(0, 0, 288, 166);
-    const atlas = sheets[Math.floor(index / 16)];
-    if (atlas.naturalWidth) {
-      const w = atlas.naturalWidth / 4, h = atlas.naturalHeight / 4;
-      c.drawImage(atlas, index % 4 * w + 5, Math.floor(index % 16 / 4) * h + 18, w - 10, h - 36, 0, 0, 288, 166);
+    const atlas = sheets.get(sheet);
+    if (atlas?.naturalWidth) {
+      const [x, y, w, h] = rect.map((value, i) => value * (i % 2 ? atlas.naturalHeight : atlas.naturalWidth));
+      // Crop illustrations without distorting them. Keep the full decorative border on covers.
+      const sw = initials ? w : Math.min(w, h * 288 / 166);
+      const sh = initials ? h : Math.min(h, w * 166 / 288);
+      c.drawImage(atlas, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh, 0, 0, 288, 166);
     }
     if (word) {
       c.fillStyle = "rgba(8,7,15,.47)";
       c.fillRect(0, 0, 288, 166);
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.font = "bold 52px Onest, Arial, sans-serif";
       c.shadowBlur = 9;
       c.shadowColor = "#100812";
+      if (initials) {
+        c.fillStyle = "#ffe494";
+        c.font = "italic 75px Georgia, serif";
+        c.fillText(initials, 144, 60, 190);
+      }
+      c.font = `bold ${initials ? 36 : 52}px Onest, Arial, sans-serif`;
       c.fillStyle = "#fffdf5";
-      c.fillText(word.length > 16 ? word.slice(0, 15) + "…" : word, 144, 83, 253);
+      c.fillText(word.length > 16 ? word.slice(0, 15) + "…" : word, 144, initials ? 119 : 83, 253);
     }
     c.strokeStyle = "rgba(255,255,255,.3)";
     c.lineWidth = 4;
@@ -168,37 +181,44 @@
     delete canvas.dataset.engine;
   }
 
-  function build() {
-    createBackend();
-    const photos = Array.from({length:32}, (_, i) => makePicture(i));
-    const labels = new Map();
+  function makeLayout() {
+    const layout = [];
     for (let row = -6; row <= 6; row++) {
       const lat = row * .228, ring = Math.cos(lat);
       const count = Math.max(3, Math.round(16 * ring));
       for (let j = 0; j < count; j++) {
         const col = j - Math.floor(count / 2);
         const lon = (col + (row % 2) * .33) * TAU / count;
-        const index = tiles.length % words.length;
-        const art = (col * 7 + row * 5 + Math.abs(row) * 8 + 328) % 32;
-        let picture = photos[art];
-        if (Math.abs(row) < 5 && (col + row * 2) % 5 === 0) {
-          const word = words[index].en;
-          const match = illustratedWords.indexOf(normalize(word));
-          if (!labels.has(word)) labels.set(word, makePicture(match >= 0 ? match : art, word));
-          picture = labels.get(word);
-        }
-        const tile = {lat, lon, ring, index, picture, w: TAU * ring / count * .914, h:.20};
-        if (renderer) {
-          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tile.w, tile.h),
-            new THREE.MeshBasicMaterial({map:picture.map, transparent:true, alphaTest:.2}));
-          mesh.position.set(ring * Math.sin(lon), Math.sin(lat), ring * Math.cos(lon));
-          mesh.lookAt(mesh.position.clone().multiplyScalar(2));
-          mesh.userData.tile = tile;
-          group.add(mesh);
-          tile.mesh = mesh;
-        }
-        tiles.push(tile);
+        const index = layout.length % words.length;
+        const photo = (col * 7 + row * 5 + Math.abs(row) * 8 + 328) % 32;
+        const labeled = Math.abs(row) < 5 && (col + row * 2) % 5 === 0;
+        const art = labeled ? BookArt.resolve(words[index])
+          : BookArt.tile(photo < 16 ? "atlas" : "scenes", photo % 16);
+        layout.push({lat, lon, ring, index, art, labeled, w: TAU * ring / count * .914, h:.20});
       }
+    }
+    return layout;
+  }
+
+  function build(layout) {
+    createBackend();
+    const cache = new Map();
+    for (const tile of layout) {
+      const {lat, lon, ring, index, art, labeled} = tile;
+      // Equal English spellings can have different translations and illustrations.
+      const id = labeled ? index : art.sheet + art.index;
+      if (!cache.has(id)) cache.set(id, makePicture(art, labeled ? words[index].en : ""));
+      tile.picture = cache.get(id);
+      if (renderer) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(tile.w, tile.h),
+          new THREE.MeshBasicMaterial({map:tile.picture.map, transparent:true, alphaTest:.2}));
+        mesh.position.set(ring * Math.sin(lon), Math.sin(lat), ring * Math.cos(lon));
+        mesh.lookAt(mesh.position.clone().multiplyScalar(2));
+        mesh.userData.tile = tile;
+        group.add(mesh);
+        tile.mesh = mesh;
+      }
+      tiles.push(tile);
     }
     resize();
   }

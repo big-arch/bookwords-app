@@ -127,20 +127,8 @@
 .section-heading{border-top:1px solid #ffffff12;padding:23px 0}
 .section-heading .eyebrow {margin-bottom:6px;color:var(--accent)}
 .section-heading>span{color:var(--sub);font-size:14px}
-.flashcard-wrap {display:grid;grid-template-columns:46px minmax(0,580px) 46px;justify-content:center;align-items:center;gap:25px}
-.flashcard,.quiz-card{overflow-wrap:anywhere;min-width:0;box-shadow:0 22px 54px #0002}
-.card-art img {margin:auto;max-height:230px;object-fit:cover;border-radius:17px}
-.flashcard-head {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0}
-.flashcard-head h3,.quiz-card h3 {font-size:clamp(33px,3.5vw,52px);line-height:1.12;letter-spacing:-.055em}
-.card-hint {color:var(--sub);margin-top:5px;font-size:14px}
-.reveal-button{width:100%;background:var(--accent);color:var(--deep);min-height:51px;font-size:16px}
-.reveal-button:not(:disabled):hover {background:#fff1bd}
-.big-translation {font-size:25px;line-height:1.2;letter-spacing:-.03em}
-.flashcard .example {margin:11px 0;font-size:17px;line-height:1.5}
-.memory-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:21px}
-.memory-actions button {padding:10px 7px;border-radius:13px}
-.memory-actions [data-memory=again]{color:var(--bad)}
-.memory-actions :is([data-memory=good],[data-memory=easy]){color:var(--ok)}
+.quiz-card{overflow-wrap:anywhere;min-width:0;box-shadow:0 22px 54px #0002}
+.quiz-card h3 {font-size:clamp(33px,3.5vw,52px);line-height:1.12;letter-spacing:-.055em}
 .quiz-layout{display:grid;grid-template-columns:minmax(205px,23%) 1fr;align-items:start;gap:22px}
 .quiz-controls {display:flex;flex-direction:column;gap:6px}
 .mode-button{padding:12px 17px;display:grid;gap:3px;border:1px solid transparent;border-radius:15px;order:2}
@@ -317,16 +305,12 @@
   .section-heading {padding-top:15px;padding-bottom:16px}
   .section-heading .eyebrow {font-size:13px;margin-bottom:5px}
   #quizView .section-heading>span {display:none}
-  .flashcard-wrap {grid-template-columns:1fr 1fr;gap:12px}
-  .flashcard {grid-column:1/-1;grid-row:1;padding:16px}
-  .flashcard-wrap>.icon-button{width:100%}
-  .memory-actions {grid-template-columns:1fr 1fr}
   .quiz-layout{gap:15px;display:flex;flex-direction:column}
   .quiz-controls {display:flex;flex-flow:row nowrap;gap:5px;width:100%;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:4px 0}
   .mode-button {flex:none;padding:9px 13px;scroll-snap-align:center;background:#ffffff06}
   .mode-button small{font-size:11px}
   .quiz-card {padding:32px 14px;min-height:0;width:100%}
-  .quiz-card h3,.flashcard h3{font-size:30px}
+  .quiz-card h3{font-size:30px}
   .quiz-card .prompt{font-size:14px;padding-inline:21px}
   .choice-grid {gap:7px}
   .choice-grid button{font-size:15px;padding:15px 8px}
@@ -341,7 +325,6 @@
   .word-item{display:grid;grid-template-columns:65px 1fr}
   .word-actions {grid-column:1/-1;justify-content:flex-end}
   .word-thumb{width:65px;align-self:start}
-  .word-thumb img{border-radius:10px;aspect-ratio:1.25}
   .word-row h4 {font-size:19px}
   .word-actions button{height:37px;width:44px}
   .filter-group {justify-content:space-between}

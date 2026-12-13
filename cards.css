@@ -1,0 +1,143 @@
+/* One crop per scene for the dictionary, editor and study cards. */
+.illustration {
+  display:block; position:relative; overflow:hidden; container-type:size;
+  border-radius:12px; aspect-ratio:1.36; background:#17161b;
+}
+.card-picture {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:max(100%, calc(100cqh * var(--ratio))); aspect-ratio:var(--ratio);
+  background-repeat:no-repeat;
+}
+.sheet-atlas {background-image:url("assets/atlas.webp")}
+.sheet-scenes {background-image:url("assets/scenes.webp")}
+.sheet-story {background-image:url("assets/story.webp")}
+.sheet-mind {background-image:url("assets/mind.webp")}
+.sheet-money {background-image:url("assets/money.webp")}
+.sheet-detail {background-image:url("assets/detail.webp")}
+.illustration img {display:block;width:100%;height:100%;object-fit:cover}
+.letter-cover .card-picture {width:100%;height:100%}
+.letter-cover span+span {
+  position:absolute;inset:0;display:grid;place-items:center;
+  color:var(--accent);font:italic min(37cqw,46cqh)/1 Georgia,serif;
+  letter-spacing:-.06em;text-shadow:0 3px 10px #0009;
+}
+.word-thumb {box-shadow:inset 0 0 0 1px #ffffff20,0 4px 15px #0003}
+
+/* Study spread */
+#cardsView .section-heading, .flashcard-wrap {max-width:1190px;margin-inline:auto}
+.flashcard-wrap {display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:clamp(12px,2vw,30px);align-items:center}
+.flashcard-wrap>.icon-button {width:100%;min-height:46px;font-size:30px}
+.flashcard {
+  display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);overflow-wrap:anywhere;
+  border:1px solid #3b393b;border-radius:28px;box-shadow:0 24px 65px #0004;
+  background:linear-gradient(115deg,#27252a 0%,#1d1c20 65%,#19191d);
+}
+.flashcard:not(.revealed):has(.card-copy) {cursor:pointer}
+.flashcard .empty-list {grid-column:1/-1;padding:50px 20px}
+.card-art {
+  margin:12px 0 12px 12px;aspect-ratio:auto;border-radius:18px;
+  height:clamp(305px,29vw,393px);align-self:center;
+}
+.card-art::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 0 1px #ffffff20,inset 0 -30px 65px #160d0024;border-radius:inherit;
+}
+.art-caption {
+  display:none;position:absolute;inset:auto 0 0;z-index:1;
+  padding:65px 24px 22px;font:italic clamp(18px,1.55vw,23px)/1.25 Georgia,serif;
+  text-wrap:balance;background:linear-gradient(transparent,#09090eba 52%,#09090eee);
+  text-shadow:0 1px 7px #000b;color:#ffedb8;
+}
+.revealed .art-caption {display:block;animation:rise .32s var(--smooth)}
+.card-copy {
+  display:flex;flex-direction:column;min-width:0;padding:clamp(20px,2.5vw,39px);
+  gap:22px;justify-content:space-between;
+}
+.card-origin,.flashcard-head,.answer-line {display:flex;align-items:center;gap:12px}
+.card-origin {font-size:14px;color:#cecbd0;gap:9px}
+.card-origin>.ui-icon {color:var(--accent)}
+.edit-card {display:grid;place-items:center;margin:-5px -6px -5px auto;padding:10px;border-radius:50%;color:var(--sub)}
+.edit-card:hover {color:var(--accent);background:#ffe4940d}
+.card-question {flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.flashcard-head {justify-content:space-between}
+.flashcard-head h3 {font-size:clamp(32px,3.65vw,56px);line-height:1.06;letter-spacing:-.05em;min-width:0}
+.speak-card {color:var(--accent);background:#ffe4940c;border-color:#ffe49440}
+.speak-card .ui-icon {width:21px;height:21px}
+.flashcard .example {font-size:clamp(16px,1.42vw,21px);line-height:1.5;margin:0;color:#c9c7cd;white-space:pre-line}
+.flashcard mark {background:transparent;color:var(--accent);font-weight:580;padding:0}
+.reveal-button {min-height:54px;font-size:16px;gap:16px}
+.reveal-button .ui-icon {transition:transform .25s var(--smooth)}
+.reveal-button:hover .ui-icon {transform:translateX(4px)}
+.card-reveal {border-top:1px solid #ffffff19;padding-top:18px;border-radius:3px}
+.card-reveal:focus-visible {outline:2px solid #ffe49488;outline-offset:7px}
+.answer-line {justify-content:space-between;flex-wrap:wrap;gap:6px 10px}
+.big-translation {font-size:clamp(26px,2.35vw,36px);line-height:1.14;letter-spacing:-.03em;font-weight:550;color:var(--accent)}
+.card-dictionary {font-size:13px;color:var(--sub);text-decoration:none;padding:7px 0}
+.card-dictionary:hover {text-decoration:underline;color:var(--accent)}
+.card-reveal .example {margin-top:12px}
+.grade-label {font-size:14px;color:#c9c7cd;margin:22px 0 10px}
+.memory-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.memory-actions button {
+  display:grid;gap:5px;border-radius:15px;padding:12px 3px;font-size:15px;
+  font-weight:630;color:var(--tone);border-color:color-mix(in srgb,var(--tone) 22%,transparent);
+  background:color-mix(in srgb,var(--tone) 7%,transparent);
+}
+.memory-actions button span {font-size:12px;color:#d2d1d6;font-weight:420}
+[data-memory=again] {--tone:var(--bad)}
+[data-memory=hard] {--tone:var(--accent)}
+[data-memory=good] {--tone:var(--ok)}
+[data-memory=easy] {--tone:#a8c8ff}
+@media(hover:hover) {
+  .memory-actions button:not(:disabled):hover {border-color:var(--tone);transform:translateY(-2px);background:color-mix(in srgb,var(--tone) 13%,transparent)}
+}
+
+/* Picture picker */
+.generated-preview,.preview-art {width:100%;height:49px;border-radius:11px}
+.generated-preview {position:relative;display:grid;place-items:center;background:#ffffff09;color:var(--sub);font-size:12px}
+.generated-preview:disabled {opacity:1}
+.generated-preview .ui-icon {position:absolute;bottom:2px;right:2px;background:#111b;color:#fff;padding:4px;width:24px;height:24px;border-radius:8px}
+#editArt {display:flex;align-items:center;gap:13px;border-radius:14px;font-size:15px}
+#editArt .preview-art {width:76px;flex:none}
+#editArt>span:not(.illustration)>span {display:block;color:var(--sub);font-size:13px}
+#editArt .ui-icon {margin-left:auto;margin-right:10px;color:var(--accent)}
+#artPicker {width:min(810px,94vw)}
+.art-options,.art-choices {display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:7px}
+.art-choices {grid-template-columns:repeat(5,minmax(0,1fr));max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+.art-options button,.art-choices button {border-radius:15px;border:1px solid transparent;padding:6px;font-size:13px;font-weight:460}
+.art-options button {display:flex;align-items:center;gap:10px;background:#242428;font-size:15px}
+.art-options .pick-art {width:60px;flex:none}
+.art-choices .pick-art {margin-bottom:6px;width:100%}
+.art-choices button {display:flex;align-items:stretch;flex-direction:column;overflow-wrap:anywhere}
+#artPicker [data-art]:hover {background:#ffffff0b}
+#artPicker [aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:#ffe4940e}
+@media(max-width:1050px) {
+  .flashcard-wrap {grid-template-columns:42px minmax(0,1fr) 42px;gap:12px}
+  .flashcard-wrap>.icon-button {min-height:42px}
+  .flashcard {grid-template-columns:minmax(0,40fr) minmax(0,60fr)}
+  .card-copy {gap:18px}
+  .memory-actions {grid-template-columns:1fr 1fr}
+  .memory-actions button {padding:9px 4px}
+}
+@media(max-width:840px) {
+  #cardsView .card-navigation {flex-direction:row;align-items:center;gap:12px}
+  .flashcard-wrap {grid-template-columns:1fr 1fr;max-width:540px}
+  #cardsView .section-heading {max-width:540px}
+  .flashcard {grid-column:1/-1;grid-row:1;display:block;border-radius:23px}
+  .card-art {margin:9px;min-height:0;height:clamp(158px,51vw,272px);border-radius:15px}
+  .art-caption {padding:32px 16px 12px;font-size:17px}
+  .card-copy {padding:12px 19px 20px;gap:16px}
+  .card-question {gap:12px}
+  .flashcard-head h3 {font-size:clamp(28px,7.5vw,39px)}
+  .card-origin {font-size:13px}
+  .reveal-button {min-height:48px;font-size:15px}
+  .card-reveal {padding-top:14px}
+  .grade-label {margin-top:14px}
+  .art-choices {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:580px) {
+  .art-options,.art-choices {gap:5px}
+  .art-choices {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .art-options button {flex-direction:column;gap:5px;font-size:13px}
+  .art-choices button {font-size:12px;padding:3px}
+  .generated-preview {max-width:110px}
+}

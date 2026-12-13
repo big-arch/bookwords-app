@@ -127,7 +127,7 @@ dialog>header h2 {font-size:26px}
 .sync-conflict {border:1px solid var(--bad);padding:14px;border-radius:14px;margin-top:14px}
 .sync-conflict p:last-of-type {margin-bottom:10px}
 
-.add-panel,.flashcard,.quiz-card {border:1px solid var(--edge);border-radius:25px;background:var(--panel);padding:clamp(18px,2.6vw,38px)}
+.add-panel,.quiz-card {border:1px solid var(--edge);border-radius:25px;background:var(--panel);padding:clamp(18px,2.6vw,38px)}
 .add-panel {margin:0 0 25px;position:relative;z-index:3;padding:22px}
 .panel-heading,.section-heading,.lesson-heading{justify-content:space-between;gap:10px}
 .panel-heading h3 {font-size:20px}
@@ -141,8 +141,6 @@ dialog>header h2 {font-size:26px}
 .suggestions {position:absolute;z-index:10;width:100%;top:calc(100% + 6px);background:#252529;padding:7px;box-shadow:0 10px 24px #0006;border:1px solid var(--edge);border-radius:14px;max-height:260px;overflow:auto}
 .suggestions button,.suggestion-status{display:block;padding:9px;width:100%;text-align:left;border-radius:9px;overflow-wrap:anywhere}
 .suggestions button:hover{background:#ffffff12}
-.generated-preview{font-size:11px;color:var(--sub);height:49px;display:grid;align-items:center}
-.generated-preview img{height:49px;width:88px;object-fit:cover;border-radius:9px}
 .study-strip,.filter-group,.word-item,.word-actions,.word-row {display:flex;gap:10px;align-items:center}
 .study-strip{margin-bottom:18px;justify-content:space-between;gap:18px}
 .search-box{flex:1;position:relative;display:block}
@@ -153,12 +151,6 @@ dialog>header h2 {font-size:26px}
 .filter-button.active{color:var(--accent);background:#ffe49415}
 .word-item{gap:20px;padding:18px 12px;border-bottom:1px solid #ffffff13}
 .word-thumb {width:110px;flex:none}
-.illustration {background-size:406% 406%;border-radius:12px;aspect-ratio:1.5}
-.illustration.story {background-image:url("assets/scenes.webp")}
-.illustration.landscape {background-image:url("assets/atlas.webp")}
-.preview-art.illustration {width:74px}
-.card-art.illustration {margin:auto;width:min(100%,440px);border-radius:16px}
-.word-thumb img,.card-art img{display:block;width:100%;border-radius:12px;aspect-ratio:16/9;object-fit:cover}
 .word-copy{min-width:0;flex:1;overflow-wrap:anywhere}
 .word-row{flex-wrap:wrap}
 .word-row h4{font-size:23px}
